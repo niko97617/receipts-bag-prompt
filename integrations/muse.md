@@ -3,8 +3,10 @@
 ## 最初に1回
 
 1. **鍵を作る**：アプリの「設定 → エージェントキー → 鍵を作る」で読み書きの鍵を作ってもらう（名前の例：「読み取り（Muse）」）。鍵は作ったときに1回だけ見られる。
-2. **コネクターに登録する**：MCP のコネクターとして、URL `https://asia-northeast1-receipts-bag-family.cloudfunctions.net/api/mcp`、ヘッダー `Authorization: Bearer rb_…` を登録する。鍵をチャットに貼らせない。`list_receipts` が返ればつながっている。
-3. **手順書を入れる**：[skills/receipt-reading.md](../skills/receipt-reading.md)。
+2. **コネクターに登録する**：エージェントが接続（カスタムコネクター）の登録を始め、利用者には出てきた画面で鍵（`rb_…`）を入れてもらう。利用者は URL などを触らない。鍵をチャットに貼らせない。
+   - エージェントが用意する呼び方：入口 `https://asia-northeast1-receipts-bag-family.cloudfunctions.net/api`、鍵はベアラー（`Authorization: Bearer`）。REST なら [openapi.yaml](../openapi.yaml)、MCP なら `…/api/mcp`。
+   - つながったかは、レシートの一覧が取れるかで確かめる。
+3. **手順書を入れる**：[skills/receipt-reading.md](../skills/receipt-reading.md) を Muse のスキルとして保存する。
 4. **処理のタイミングを聞く**：毎日夜／週に数回／声をかけたときだけ（既定は毎日夜）。
 5. **処理用チャットを作る**：処理専用のチャットを新しく作り、定期の処理はそこに置く。処理の報告はそのチャットに出す（ふだんの会話を汚さない）。
 6. **記録する**：メインのチャットのエージェントが読める場所に、次を残す。次からは聞き直さない。
