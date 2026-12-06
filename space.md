@@ -38,9 +38,9 @@ Space は、見る人のための表示。レシートBOX の API を直接読�
 |---|---|
 | 読み取り待ち | `pending` に `extraction` |
 | 確認待ち | `pending` に `review`（理由は `reviewReasons`） |
-| 照合済み・家計簿になし・候補が複数・照合しない | `latest.ledger_match.body.status` が `matched`・`unmatched`・`ambiguous`・`skipped` |
-| 照合待ち（照合する家族だけ） | 読み取り済みで `latest.ledger_match` がない。または `latest.ledger_match.body.basedOn` が `latest.extraction.id` と違う |
 | 重複かも | `latest.extraction.body.duplicateOf` がある |
+
+状態は、レシートそのものの状態だけにする。家計簿との照合（`ledger_match`）は読まない・出さない。照合はエージェントが自分の処理のために持つもので、見る家族には関係がなく、「家計簿になし」などと出ても意味が伝わらないため。
 
 ## 月ごとの合計（あると便利）
 
