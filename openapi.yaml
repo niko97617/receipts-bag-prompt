@@ -12,7 +12,7 @@ paths:
   /v1/family:
     get:
       operationId: getFamily
-      summary: メンバー・新しいレシートに付く待ち（pipeline）
+      summary: メンバー
       responses:
         '200':
           description: 家族
