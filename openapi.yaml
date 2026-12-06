@@ -121,9 +121,9 @@ paths:
                   type: object
                   additionalProperties: true
                   description: >-
-                    extraction：{store, date "YYYY-MM-DD", time "HH:MM", total 円, tax {"8": 円}, payment,
-                    items [{name, price 値引き後, qty}], adjustments [{name, amount 必須}], attributes {名前: 値}, confidence 0〜1, duplicateOf, notReceipt, notes}。
-                    金額は円の整数（外国のレシートは currency を書き、小数も可）。読めない値は null。非課税なら tax は {}。決まりにない項目も足してよい。review：{notes, basedOn latest.extraction.id}。note：{text}。shop：{name, lat, lng, address, source}（name は店の名前のまま。null は店なし。lat・lng は組）。
+                    extraction：{store, date "YYYY-MM-DD", time "HH:MM", total 円, tax {"8": 円}, payment {method cash・card・emoney・qr・voucher・other, label 印字のまま, amount, card {brand, issuer, last4 数字4桁, approvalNumber, slipNumber, installment}},
+                    loyalty [{program, memberLast4, earned, balance, expiresAt}], items [{name, price 値引き後, qty}], adjustments [{name, amount 必須}], attributes {名前: 値}, confidence 0〜1, duplicateOf, notReceipt, notes}。
+                    金額は円の整数（外国のレシートは currency を書き、小数も可）。読めない値は null。非課税なら tax は {}。payment は文字列ではなくオブジェクト（schemaVersion 2）。payment.card はこの6項目だけ。決まりにない項目も足してよい。review：{notes, basedOn latest.extraction.id}。note：{text}。shop：{name, lat, lng, address, source}（name は店の名前のまま。null は店なし。lat・lng は組）。
                     崩れていれば 400 で直す場所が返る。詳しくは api.md。
                 supersedes:
                   type: [string, 'null']

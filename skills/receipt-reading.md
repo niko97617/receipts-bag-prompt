@@ -26,7 +26,8 @@
   "total": 878,
   "tax": { "8": 11, "10": 75 },
   "taxBase": { "8": 149, "10": 829 },
-  "payment": "PayPay",
+  "payment": { "method": "qr", "label": "PayPay" },
+  "loyalty": [{ "program": "dポイント", "earned": 8 }],
   "items": [
     { "name": "牛乳", "price": 149, "qty": 1, "unitPrice": 199, "discount": 50, "reducedTax": true },
     { "name": "洗剤", "price": 829, "qty": 1 }
@@ -50,6 +51,11 @@
 - 読めない値は `null`。推測で埋めない。
 - `adjustments` の金額は `amount` に入れる（`price` ではない。必須）。
 - 税がない（非課税）なら `tax`・`taxBase` は `{}`。読めないなら `null`（読めないときに `{}` を書かない）。
+- 支払いは `payment` に1つ（文字列ではなくオブジェクト）。`method` は `cash`・`card`・`emoney`・`qr`・`voucher`・`other`、`label` は印字のまま。わからなければ `method` は `null`。
+  - カードの売上票があれば `payment.card` に `brand`・`issuer`・`last4`（下4桁の数字4桁の文字列）・`approvalNumber`・`slipNumber`・`installment` を書く。カード番号の全部・有効期限・名義は書かない。
+  - `amount` は、分けて払ったとき（現金とカードなど）だけ書く。照合に使うほうの額で、預かり金ではない。
+- 付与ポイントは `loyalty`（配列）に、`program`・`memberLast4`（会員番号の下4桁）・`earned`・`balance`（このあとの残高）・`expiresAt`。ポイント利用は `adjustments`。
+- `payment`・`loyalty` に書いたことを、`attributes` に重ねて書かない。
 - 決まりにない付随情報は、`attributes`（名前と値）に書いてよい。品目に項目を足してもよい。
 - `confidence` は全体の自信（0〜1）。本当に迷ったら低くする（0.7 未満は確認待ちになる）。
 - 同じレシートを 2 回撮ったと思ったら `duplicateOf` に先のレシートの ID。レシートでなければ `notReceipt: true`（ほかは `null` でよい）。
