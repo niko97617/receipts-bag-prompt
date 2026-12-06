@@ -122,8 +122,8 @@ paths:
                   additionalProperties: true
                   description: >-
                     extraction：{store, date "YYYY-MM-DD", time "HH:MM", total 円, tax {"8": 円}, payment,
-                    items [{name, price 値引き後, qty}], adjustments [{name, amount}], confidence 0〜1, duplicateOf, notReceipt, notes}。
-                    金額は円の整数。読めない値は null。review：{notes, basedOn latest.extraction.id}。note：{text}。
+                    items [{name, price 値引き後, qty}], adjustments [{name, amount 必須}], attributes {名前: 値}, confidence 0〜1, duplicateOf, notReceipt, notes}。
+                    金額は円の整数。読めない値は null。非課税なら tax は {}。決まりにない項目も足してよい。review：{notes, basedOn latest.extraction.id}。note：{text}。
                     崩れていれば 400 で直す場所が返る。詳しくは api.md。
                 supersedes:
                   type: [string, 'null']
