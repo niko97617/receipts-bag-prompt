@@ -4,15 +4,16 @@
 
 ## 毎回の手順
 
-1. 待ちを探す：`pending=extraction` で一覧を取る（古い順）。なければ 3 へ。
+1. 待ちを探す：`pending=extraction` で一覧を取る（古い順）。続きは `nextCursor` で取る。なければ 3 へ。
+   - 書いたあと待ちから外れるのは数秒あと。この回のあいだは、書いたレシートの ID を覚えて飛ばす（一覧を取り直すと、同じレシートがまた出ることがある）。
 2. 1 件ずつ：
    1. 画像を見る（必ず見てから書く）。
    2. 下の「書き方」に沿って `extraction` を書く。
    3. エラーが返ったら、`error` に書いてある場所を直して送り直す。
-3. 確認待ちを見直す：`pending=review` で一覧を取る。理由は各レシートの `reviewReasons`。画像と見比べて、次のどちらかを書く。
+3. 確認待ちを見直す：`pending=review` で一覧を取る（2 で書いた読み取りが確認待ちになるのも数秒あと。間に合わなかったものは次の回で拾う）。理由は各レシートの `reviewReasons`。画像と見比べて、次のどちらかを書く。
    - 読み取りが間違っていた：直した `extraction` を書く（サーバーがもう一度確かめる）。
    - 読み取りは合っていた：`review` を書く。`{ "notes": "合っている理由", "basedOn": "<latest.extraction.id>" }`
-4. 1〜3 で何もなくなったら終わり。何件読んだか、自信がないもの、確認待ちに何をしたかを短く報告する。
+4. 1〜3 が終わったら終わり。何件読んだか、自信がないもの、確認待ちに何をしたかを短く報告する。
 
 ## 書き方（`extraction`）
 
@@ -22,10 +23,13 @@
   "date": "YYYY-MM-DD",
   "time": "HH:MM",
   "total": 878,
-  "tax": { "8": 11, "10": 66 },
-  "taxBase": { "8": 149, "10": 729 },
+  "tax": { "8": 11, "10": 75 },
+  "taxBase": { "8": 149, "10": 829 },
   "payment": "PayPay",
-  "items": [{ "name": "牛乳", "price": 149, "qty": 1, "unitPrice": 199, "discount": 50, "reducedTax": true }],
+  "items": [
+    { "name": "牛乳", "price": 149, "qty": 1, "unitPrice": 199, "discount": 50, "reducedTax": true },
+    { "name": "洗剤", "price": 829, "qty": 1 }
+  ],
   "adjustments": [{ "name": "ポイント利用", "amount": -100 }],
   "confidence": 0.95,
   "duplicateOf": null,

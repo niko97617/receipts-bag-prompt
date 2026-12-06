@@ -3,7 +3,7 @@
 LLM（エージェント）がレシートを読み、注釈を書き込むための入口。
 
 - 入口：`https://asia-northeast1-receipts-bag-family.cloudfunctions.net/api`
-- 鍵：アプリの「設定 → エージェントキー」で作る。`Authorization: Bearer rb_…`
+- 鍵：アプリの「設定 → エージェントキー」で作る。`Authorization: Bearer rb_…`。鍵は作ったときに1回だけ見られる。取り消した鍵は 401。
 - 注釈の書き手（`by.name`）は、鍵の名前になる。
 - 鍵には「読み書き」（既定）と「見るだけ」がある。見るだけの鍵は GET だけ通り、ほかは 403。MCP では書くツール（`add_annotation`・`set_pending`）が出てこない。
 - ブラウザーからは呼べない（CORS の許可がない）。サーバー側から呼ぶ。
@@ -13,21 +13,33 @@ LLM（エージェント）がレシートを読み、注釈を書き込むた�
 
 | メソッド・パス | 何をする |
 |---|---|
-| `GET /v1/receipts` | レシートの一覧（新しい順）。`?pending=extraction`：その種類がまだのもの（古い順）。`?requires=extraction`：その種類があるものだけ。`?missing={種類}`：その種類がまだないものだけ（エージェントが自分で決めた種類の「まだ」を探す）。`?limit=`（既定 20・最大 100）・`?cursor=`（前の返事の `nextCursor`）・`?deleted=true`（消したものも） |
+| `GET /v1/receipts` | レシートの一覧（新しい順）。`?pending=extraction`：その種類がまだのもの（古い順）。`?requires=extraction`：その種類があるものだけ。`?missing={種類}`：その種類がまだないものだけ（エージェントが自分で決めた種類の「まだ」を探す）。`requires`・`missing` はカンマ区切りで複数書ける。`?limit=`（既定 20・最大 100）・`?cursor=`（前の返事の `nextCursor`）・`?deleted=true`（消したものも。`pending` を付けたときは、消したものはいつも出ない） |
 | `GET /v1/receipts/{id}` | レシート1件と、すべての注釈（古い順） |
 | `GET /v1/receipts/{id}/image` | 画像（`image/jpeg`）。`?format=openai` を付けると、ChatGPT の Actions が見られる形（`{ openaiFileResponse: [{ name, mime_type, content（base64） }] }`）で返す |
 | `POST /v1/receipts/{id}/annotations` | 注釈を足す。本文 `{ "kind": "extraction", "body": { … }, "supersedes": "前の注釈の ID（任意）" }` |
 | `POST /v1/receipts/{id}/pending` | 待ちを直す。本文 `{ "add": ["extraction"], "remove": [] }` |
-| `POST /v1/receipts` | レシートを上げる。本文は JPEG そのもの（`Content-Type: image/jpeg`）。`?capturedAt=`（ISO 8601。任意） |
+| `POST /v1/receipts` | レシートを上げる。本文は JPEG そのもの（`Content-Type: image/jpeg`。10MB まで）。`?capturedAt=`（ISO 8601。任意） |
 | `GET /v1/family` | メンバー・`pipeline`（新しいレシートに付く待ち） |
 
 - `kind` は英小文字・数字・`_`・`-`（40 文字まで）。`body` は JSON のオブジェクト（100KB まで）。
-- 決まった種類（`extraction`・`note`・`review`）に似た名前（`extract`・`reviewed`・`notes` など）は、打ち間違いとして 400（「`review` の間違いでは」）。そのまま受けると、待ちから外れず毎回やり直すことになるため。ほかの名前は自由（「自由な種類」）。
+- 決まった種類（`extraction`・`note`・`review`）に似た名前は、打ち間違いとして 400（「`review` の間違いでは」）。そのまま受けると、待ちから外れず毎回やり直すことになるため。断るのは、`_`・`-` を除くと同じ名前（`re-view`）・1〜2文字違い（`reviewd`・`notes`）・4文字以上で決まった種類と前方が重なる名前（`extract`・`review_flag`・`notebook`）。ほかの名前は自由（「自由な種類」）。
 - 中身が最新と同じ読み取り（`extraction`）を送り直しても、最新は変わらず、確認し直しにもならない（待ちからは外れる）。
 - 同じ注釈を2回送っても（タイムアウトで送り直した・2つのエージェントが同時に同じレシートを処理した）、2つ積まれるだけで壊れない。後から書いたほうが最新になる。
+- `pending`・`latest`・`reviewReasons` は、注釈を書いてから数秒あとに変わる（書く呼び出しの中では変わらない）。1回の処理の中では、済ませた ID を覚えて飛ばし、一覧は取り直さずに `nextCursor` で先へ進む。
 - 返事はどれも JSON（画像を除く）。失敗は `{ ok: false, error }` と、401（鍵が違う）・403（見るだけの鍵で書こうとした）・400（中身がだめ）・404（ない）・413（大きすぎる）・500。
 
-### レシートの返事の形
+### 返事の形
+
+| 呼び出し | 返事 |
+|---|---|
+| 一覧 | `{ ok: true, receipts: [レシート], nextCursor }`（続きがなければ `nextCursor` は `null`） |
+| 1件 | `{ ok: true, receipt: { レシート, annotations: [{ id, kind, by, createdAt, supersedes, body }] } }` |
+| 注釈を足す | `{ ok: true, id, kind }` |
+| 待ちを直す | `{ ok: true, id, pending }` |
+| レシートを上げる | `{ ok: true, receipt: レシート }` |
+| 家族 | `{ ok: true, id, pipeline, members: [{ id, name }] }` |
+
+レシート：
 
 ```json
 {
@@ -44,10 +56,6 @@ LLM（エージェント）がレシートを読み、注釈を書き込むた�
 }
 ```
 
-## ChatGPT（GPT の Actions）
-
-Actions に貼る定義は [openapi.yaml](openapi.yaml)。認証は API キー（ベアラー）。
-
 ## MCP
 
 `POST /mcp`（Streamable HTTP。状態を持たない）。同じ `Authorization: Bearer` の鍵を使う。
@@ -59,11 +67,8 @@ Actions に貼る定義は [openapi.yaml](openapi.yaml)。認証は API キー�
 | `add_annotation` | 注釈を足す（`receipt_id`・`kind`・`body`・`supersedes`） |
 | `set_pending` | 待ちを直す（`receipt_id`・`add`・`remove`） |
 
-Claude Code に足すとき：
-
-```bash
-claude mcp add --transport http receipts-bag https://asia-northeast1-receipts-bag-family.cloudfunctions.net/api/mcp --header "Authorization: Bearer rb_…"
-```
+- ツールの失敗（形が違う・ないなど）は、`isError: true` の結果で返る。中身に直し方が書いてある。
+- `GET /mcp` は 405。まとめて送る（JSON-RPC の配列）ことはできない。
 
 ## 種類ごとの中身（決まり）
 
@@ -112,11 +117,11 @@ claude mcp add --transport http receipts-bag https://asia-northeast1-receipts-ba
 
 ### 確認待ち（`review`）
 
-最新の読み取りが怪しいとき、サーバーが待ちに `review` を足し、レシートの `reviewReasons` に理由を書く。
+最新の読み取りが怪しいとき、サーバーが待ちに `review` を足し、レシートの `reviewReasons` に理由を書く（`notReceipt: true` の読み取りは確かめない）。
 
 - 合計（`total`）が読めていない
 - `confidence` が 0.7 未満
-- 品目の `price` がすべて読めているのに、足しても `total` にならない。次のどれかで合えばよい：そのまま・税（`tax`）を足して（外税）・`adjustments` を足して。差は 2 円まで許す
+- 品目の `price` がすべて読めているのに、品目の合計 ＋ `adjustments` の合計が `total` にならず、さらに税（`tax`）を足しても（外税）ならない。差は 2 円まで許す（`JPY` 以外は 0.05）
 
 拾うのは `GET /v1/receipts?pending=review`。画像を見直して、どちらかを書く。
 
@@ -134,10 +139,10 @@ claude mcp add --transport http receipts-bag https://asia-northeast1-receipts-ba
 
 決まった種類は `extraction`・`note`・`review` だけ。ほかの処理は、エージェントが種類の名前と中身を決め、自分の処理の記録として注釈に書く。サーバーは中身を見ない（形も確かめない）。
 
-- 名前は自由（英小文字・数字・`_`・`-`）。決まった種類に似た名前だけは断る。
+- 名前は自由（英小文字・数字・`_`・`-`）。決まった種類に似た名前だけは断る（上の「REST」の決まり）。
 - まだのものは `GET /v1/receipts?missing={種類}&requires=extraction` で探す（読み取り済みで、その種類がまだのもの）。
 - 読み取りし直されたかは、エージェントが確かめる。もとにした読み取りの ID を `basedOn` に残しておき、`latest.extraction.id` と違えばやり直す。サーバーは待ちに戻さない。
-- `body.attributes`（名前と値のオブジェクト。名前は文字列、値は文字列・数・真偽値）があれば、アプリのレシートの詳細に、名前と値の組として出る（`null` の値は出さない）。`body.notes`（文字列）も出る。どちらも任意。
+- `body.attributes`（名前と値のオブジェクト。名前は文字列、値は文字列・数・真偽値）があれば、アプリで名前と値の組として利用者に見せる（`null` の値は出さない）。`body.notes`（文字列）も見せる。どちらも任意。
 
 
 ## エージェントの動かし方の例

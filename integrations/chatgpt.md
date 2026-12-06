@@ -23,6 +23,6 @@ ChatGPT のカスタム GPT から、レシートを読んで注釈を書かせ�
 2. 1件ずつ getReceiptImage で画像を見て、店名・日付・時刻・合計・税・支払い方法・品目を読み取る。
 3. addAnnotation で kind="extraction" を書く。body の形はアクションの説明どおり。読めない値は null、レシートでなければ notReceipt を true にする。同じレシートを2回撮ったと思ったら duplicateOf に先のレシートの ID を入れる。エラーで直す場所が返ってきたら、そこを直して送り直す。
 4. 続けて listReceipts を pending=review で呼び、確認待ち（reviewReasons に理由）のものを画像と見比べる。読み取りを直すなら extraction を足し、合っていれば kind="review"、body {notes: 理由, basedOn: latest.extraction.id} を書く。品目の金額を合計に合うよう書き換えず、ポイントや値引きは adjustments に書く。
-5. 待ちがなくなるまで繰り返し、最後に何件読んだかと、自信がないもの（confidence が低いもの）を短く報告する。
+5. 一覧の続きは nextCursor で取る。待ちから外れるのは書いてから数秒あとなので、この回で書いたレシートは飛ばす。最後に何件読んだかと、自信がないもの（confidence が低いもの）を短く報告する。
 推測で金額を埋めない。迷ったら notes に書く。
 ```

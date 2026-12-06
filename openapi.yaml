@@ -31,11 +31,11 @@ paths:
           schema: { type: string }
         - name: requires
           in: query
-          description: この種類の注釈があるものだけ
+          description: この種類の注釈があるものだけ（カンマ区切りで複数）
           schema: { type: string }
         - name: missing
           in: query
-          description: この種類の注釈がまだないものだけ（自分で決めた種類の「まだ」を探す）
+          description: この種類の注釈がまだないものだけ（カンマ区切りで複数。自分で決めた種類の「まだ」を探す）
           schema: { type: string }
         - name: limit
           in: query
@@ -103,7 +103,7 @@ paths:
     post:
       operationId: addAnnotation
       summary: レシートに注釈を足す（読み取り・確認・メモなど）
-      description: 注釈は足すだけで直せない。直すときは新しい注釈を足し、supersedes に前の注釈の ID を入れる。足すと、その種類は待ちから外れる。
+      description: 注釈は足すだけで直せない。直すときは新しい注釈を足し、supersedes に前の注釈の ID を入れる。足すと、数秒後にその種類が待ちから外れる（同じ回の中では、済ませた ID を飛ばす）。
       parameters:
         - $ref: '#/components/parameters/ReceiptId'
       requestBody:
@@ -121,14 +121,10 @@ paths:
                   type: object
                   additionalProperties: true
                   description: >-
-                    extraction の形：{store, date "YYYY-MM-DD", time "HH:MM", total 円, tax {"8": 円, "10": 円},
-                    payment, items [{name, price, qty}], currency "JPY", confidence 0〜1, duplicateOf レシートID か null,
-                    notReceipt true/false, model, notes}。金額は円の整数。items の price はその行の値引き後の金額で、足すと total になるのが基本。
-                    あってもよい：taxBase {"8": 対象額, "10": 対象額}・items の unitPrice・discount・reducedTax・code・phone・invoiceNumber。読めない値は null（推測で埋めない）。
-                    note の形：{text}。
-                    review の形：{notes, basedOn 見た latest.extraction.id}（確認待ちの読み取りが合っていたとき。直すときは extraction を足す）。
-                    extraction で、ポイント・値引きなど品目にない増減は adjustments [{name, amount}] に書く（品目の金額を合計に合うよう書き換えない）。
-                    extraction・review・note は形を確かめ、崩れていれば 400 で直す場所を返すので、直して送り直す。schemaVersion は 1（省けば 1 が入る）。
+                    extraction：{store, date "YYYY-MM-DD", time "HH:MM", total 円, tax {"8": 円}, payment,
+                    items [{name, price 値引き後, qty}], adjustments [{name, amount}], confidence 0〜1, duplicateOf, notReceipt, notes}。
+                    金額は円の整数。読めない値は null。review：{notes, basedOn latest.extraction.id}。note：{text}。
+                    崩れていれば 400 で直す場所が返る。詳しくは api.md。
                 supersedes:
                   type: [string, 'null']
                   description: 前の注釈の ID（直すときだけ）
@@ -186,7 +182,24 @@ components:
         createdBy: { type: object, additionalProperties: true }
         pending: { type: array, items: { type: string }, description: まだ注釈がない種類（review は確認待ち） }
         reviewReasons: { type: array, items: { type: string }, description: 読み取りで確かめてほしいところ }
-        latest: { type: object, additionalProperties: true, description: 種類ごとの最新の注釈 }
+        image:
+          type: object
+          properties:
+            width: { type: integer }
+            height: { type: integer }
+            bytes: { type: integer }
+            sha256: { type: string }
+            url: { type: string }
+        latest:
+          type: object
+          description: 種類ごとの最新の注釈（latest.extraction など）
+          additionalProperties:
+            type: object
+            properties:
+              id: { type: string, description: 注釈の ID（basedOn に入れる） }
+              by: { type: object, additionalProperties: true }
+              at: { type: string }
+              body: { type: object, additionalProperties: true }
         annotations: { type: array, items: { type: object, additionalProperties: true } }
         annotationCount: { type: integer }
         deleted: { type: boolean }
