@@ -1,0 +1,175 @@
+# エージェント用の API
+
+LLM（エージェント）がレシートを読み、注釈を書き込むための入口。
+
+- 入口：`https://asia-northeast1-receipts-bag-family.cloudfunctions.net/api`
+- 鍵：アプリの「設定 → エージェントキー」で作る。`Authorization: Bearer rb_…`
+- 鍵は家族ごと。鍵の名前（「読み取り（Claude）」など）が、注釈の書き手として残る。用途ごとに分けて作る。
+- 鍵には「読み書き」（既定。処理するエージェント）と「見るだけ」（表示の Space など）がある。見るだけの鍵は GET だけ通り、ほかは 403。MCP では書くツール（`add_annotation`・`set_pending`）が出てこない。
+- エージェントや Space への渡し方は [README.md](README.md)。
+
+## REST
+
+| メソッド・パス | 何をする |
+|---|---|
+| `GET /v1/receipts` | レシートの一覧（新しい順）。`?pending=extraction`：その種類がまだのもの（古い順）。`?requires=extraction`：その種類があるものだけ。`?missing=ledger_match`：その種類がまだないものだけ（エージェントが自分で決めた種類の「まだ」を探す）。`?limit=`（既定 20・最大 100）・`?cursor=`（前の返事の `nextCursor`）・`?deleted=true`（消したものも） |
+| `GET /v1/receipts/{id}` | レシート1件と、すべての注釈（古い順） |
+| `GET /v1/receipts/{id}/image` | 画像（`image/jpeg`）。`?format=openai` を付けると、ChatGPT の Actions が見られる形（`{ openaiFileResponse: [{ name, mime_type, content（base64） }] }`）で返す |
+| `POST /v1/receipts/{id}/annotations` | 注釈を足す。本文 `{ "kind": "extraction", "body": { … }, "supersedes": "前の注釈の ID（任意）" }` |
+| `POST /v1/receipts/{id}/pending` | 待ちを直す。本文 `{ "add": ["extraction"], "remove": [] }` |
+| `POST /v1/receipts` | レシートを上げる。本文は JPEG そのもの（`Content-Type: image/jpeg`）。`?capturedAt=`（ISO 8601。任意） |
+| `GET /v1/family` | メンバー・`pipeline`（新しいレシートに付く待ち） |
+
+- `kind` は英小文字・数字・`_`・`-`（40 文字まで）。`body` は JSON のオブジェクト（100KB まで）。
+- 決まった種類（`extraction`・`note`・`review`）に似た名前（`extract`・`reviewed`・`notes` など）は、打ち間違いとして 400（「`review` の間違いでは」）。そのまま受けると、待ちから外れず毎回やり直すことになるため。ほかの名前は自由（「自由な種類」）。
+- 中身が最新と同じ読み取り（`extraction`）を送り直しても、最新は変わらず、確認し直しにもならない（待ちからは外れる）。
+- 同じ注釈を2回送っても（タイムアウトで送り直した・2つのエージェントが同時に同じレシートを処理した）、2つ積まれるだけで壊れない。後から書いたほうが最新になる。
+- 返事はどれも JSON（画像を除く）。失敗は `{ ok: false, error }` と、401（鍵が違う）・403（見るだけの鍵で書こうとした）・400（中身がだめ）・404（ない）・413（大きすぎる）・500。
+
+### レシートの返事の形
+
+```json
+{
+  "id": "…",
+  "createdAt": "2026-12-04T09:12:00.000Z",
+  "capturedAt": "2026-12-04T09:11:58.000Z",
+  "createdBy": { "type": "member", "id": "uid…", "name": "はなこ" },
+  "image": { "width": 1240, "height": 2000, "bytes": 412345, "sha256": "…", "url": "/v1/receipts/…/image" },
+  "pending": [],
+  "reviewReasons": [],
+  "latest": { "extraction": { "id": "…", "by": { "type": "agent", "id": "…", "name": "読み取り" }, "at": "…", "body": { … } } },
+  "annotationCount": 1,
+  "deleted": false
+}
+```
+
+## ChatGPT（GPT の Actions）
+
+Actions に貼る定義は [openapi.yaml](openapi.yaml)。認証は API キー（ベアラー）。
+
+## MCP
+
+`POST /mcp`（Streamable HTTP。状態を持たない）。同じ `Authorization: Bearer` の鍵を使う。
+
+| ツール | 何をする |
+|---|---|
+| `list_receipts` | 一覧（`pending`・`requires`・`missing`・`limit`・`cursor`） |
+| `get_receipt` | 1件と注釈。`include_image: true`（既定）で画像も返す |
+| `add_annotation` | 注釈を足す（`receipt_id`・`kind`・`body`・`supersedes`） |
+| `set_pending` | 待ちを直す（`receipt_id`・`add`・`remove`） |
+
+Claude Code に足すとき：
+
+```bash
+claude mcp add --transport http receipts-bag https://asia-northeast1-receipts-bag-family.cloudfunctions.net/api/mcp --header "Authorization: Bearer rb_…"
+```
+
+## 種類ごとの中身（決まり）
+
+`extraction`・`note`・`review` は、サーバーが `body` の形を確かめる。崩れていれば 400 で、直す場所（`body.total は円の整数か null にしてください` など）をまとめて返す。
+
+- 確かめるのは、書いてある項目の型だけ。どの項目も省いてよく、`null` も通る（`note` の `text` だけは要る）。ここにない項目は足してよい。
+- `extraction` には `schemaVersion`（今は `1`）が入る。省けばサーバーが `1` を入れる。形を変えるときは版を上げ、読む側は版で分ける。
+- `review` は `notes`（文字列）と `basedOn` の型だけ見る。
+- ほかの種類（家計簿との照合など、エージェントが自分で決めた `kind`）は確かめない。
+
+### `extraction`（読み取り）
+
+```json
+{
+  "store": "スーパー〇〇 △△店",
+  "date": "2026-12-04",
+  "time": "18:32",
+  "total": 3456,
+  "tax": { "8": 210, "10": 45 },
+  "payment": "クレジット",
+  "items": [{ "name": "牛乳", "price": 238, "qty": 1 }],
+  "currency": "JPY",
+  "confidence": 0.9,
+  "duplicateOf": null,
+  "notReceipt": false,
+  "model": "claude-…",
+  "notes": "読めなかったところなど"
+}
+```
+
+- アプリの一覧は `store`・`total`・`date` を出す。
+- 同じレシートを2回撮ったと思ったら `duplicateOf` に先のレシートの ID。レシートでなければ `notReceipt: true`。
+- 金額はすべて円の整数（`currency` が `JPY` 以外なら小数も可）。`total` は支払った額（値引き・ポイント利用のあと）。`tax` は税額（内税なら「内、消費税等」の内訳）。
+- `items[].price` はその行の**値引き後の金額**（単価 × 数量 − 値引き）。品目の `price` を足すと `total` になるのが基本。合わないときは `notes` に理由を書く。
+- 読めない値は `null`。推測で埋めない。`confidence` は全体の自信（0〜1）。
+
+あってもよい項目（照合や確かめに役立つもの）：
+
+| 項目 | 中身 |
+|---|---|
+| `taxBase` | 税率ごとの対象額 `{ "8": 149, "10": 729 }` |
+| `items[].unitPrice`・`items[].discount` | 単価・その行の値引き額 |
+| `items[].reducedTax` | 軽減税率（8%）なら `true` |
+| `items[].code` | 品目の前に印字された部門などの番号 |
+| `phone`・`invoiceNumber` | 店の電話番号・インボイスの登録番号（`T` で始まる） |
+| `adjustments` | 品目にない増減 `[{ "name": "ポイント利用", "amount": -300 }]`（ポイント・小計への値引きなど。値引きは負の数）。品目の合計にこれを足すと `total` になるように書く |
+
+### 確認待ち（`review`）
+
+最新の読み取りが怪しいとき、サーバーが待ちに `review` を足し、レシートの `reviewReasons` に理由を書く。
+
+- 合計（`total`）が読めていない
+- `confidence` が 0.7 未満
+- 品目の `price` がすべて読めているのに、足しても `total` にならない。次のどれかで合えばよい：そのまま・税（`tax`）を足して（外税）・`adjustments` を足して。差は 2 円まで許す
+
+拾うのは `GET /v1/receipts?pending=review`。画像を見直して、どちらかを書く。
+
+- 読み取りを直すなら、新しい `extraction` を足す。サーバーがもう一度確かめ、合っていれば `review` を外す。
+- 読み取りが合っていれば、`review` の注釈（`{ "notes": "ポイント 300 円を使ったため", "basedOn": "見た読み取りの ID" }`）を足す。待ちから外れる。アプリの「読み取りは合っている」も同じ（`basedOn` を必ず入れる）。
+- `basedOn` が最新の読み取りと違えば、確認待ちに残る（見ていない読み取りを「合っている」にしない）。
+- 品目の金額を、合計に合うように書き換えない。ポイントや値引きの行は `adjustments` に書く。
+- 確認待ちでないときは、`reviewReasons` は空で返る。
+
+照合などほかの処理は、確認待ちでも進めてよい（合計は合っていることが多いため）。
+
+### `note`（メモ）
+
+`{ "text": "実家へのお土産" }`。アプリで足すメモはこの形。
+
+### 自由な種類（家計簿との照合など）
+
+アプリが知っている種類は `extraction`・`note`・`review` だけ。家計簿との照合のような処理は、エージェントが種類の名前と中身を決め、自分の処理の記録として注釈に書く。アプリとサーバーは中身を見ない（形も確かめない）。
+
+- 名前は自由（英小文字・数字・`_`・`-`）。決まった種類に似た名前だけは断る。
+- まだのものは `GET /v1/receipts?missing={種類}&requires=extraction` で探す（読み取り済みで、その種類がまだのもの）。
+- 読み取りし直されたかは、エージェントが確かめる。もとにした読み取りの ID を `basedOn` に残しておき、`latest.extraction.id` と違えばやり直す。サーバーは待ちに戻さない。
+- `body.label`（短い文字列。「照合済み」「家計簿になし」など）を入れると、アプリの一覧に印、詳細に1行出る。`body.notes` も詳細に出る。
+
+照合の例（形は手順書 [skills/ledger-matching.md](skills/ledger-matching.md) の決め事。サーバーの決まりではない）：
+
+```json
+{
+  "status": "matched",
+  "label": "照合済み",
+  "ledger": "moneyforward",
+  "entryId": "…",
+  "entry": { "date": "2026-12-04", "amount": -3456, "description": "…", "account": "…" },
+  "diff": 0,
+  "basedOn": "照合に使った読み取り（latest.extraction.id）",
+  "notes": ""
+}
+```
+
+## エージェントの動かし方の例
+
+読み取り：
+
+1. `GET /v1/receipts?pending=extraction` で、まだのものを取る。
+2. 1件ずつ `GET …/image` で画像を見て、`POST …/annotations` に `extraction` を書く（待ちから外れる）。
+
+確認：
+
+1. `GET /v1/receipts?pending=review` で、怪しい読み取りを取る。`reviewReasons` に理由がある。
+2. 画像を見直し、直すなら `extraction`、合っていれば `review` を書く。
+
+照合（エージェントが決める処理の例）：
+
+1. `GET /v1/receipts?missing=ledger_match&requires=extraction` で、読み取り済みで照合がまだのものを取る。
+2. 家計簿の明細と `latest.extraction` の日付・金額を突き合わせ、`ledger_match` を書く（`basedOn` に読み取りの ID）。
+3. 照合済みでも `latest.ledger_match.body.basedOn` と `latest.extraction.id` が違うもの（読み取りし直された）は、照合し直す。
