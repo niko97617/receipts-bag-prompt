@@ -23,7 +23,7 @@ paths:
     get:
       operationId: listReceipts
       summary: レシートの一覧
-      description: pending を付けると、その種類が待ちのものを古い順に返す。requires を付けると、その種類の注釈があるものだけ。missing を付けると、その種類の注釈がまだないものだけ。続きは nextCursor を cursor に渡す。
+      description: pending を付けると、その種類が待ちのものを古い順に返す。requires を付けると、その種類の注釈があるものだけ。missing を付けると、その種類の注釈がまだないものだけ。続きは nextCursor を cursor に渡す（件数が少なくても、0 件でも、nextCursor が null になるまで続きがある）。
       parameters:
         - name: pending
           in: query
@@ -103,7 +103,7 @@ paths:
     post:
       operationId: addAnnotation
       summary: レシートに注釈を足す（読み取り・確認・メモなど）
-      description: 注釈は足すだけで直せない。直すときは新しい注釈を足し、supersedes に前の注釈の ID を入れる。足すと、数秒後にその種類が待ちから外れる（同じ回の中では、済ませた ID を飛ばす）。
+      description: 注釈は足すだけで直せない。直すときは新しい注釈を足す（後から書いたものが最新）。足すと、数秒後にその種類が待ちから外れる（同じ回の中では、済ませた ID を飛ばす）。
       parameters:
         - $ref: '#/components/parameters/ReceiptId'
       requestBody:
@@ -123,11 +123,11 @@ paths:
                   description: >-
                     extraction：{store, date "YYYY-MM-DD", time "HH:MM", total 円, tax {"8": 円}, payment,
                     items [{name, price 値引き後, qty}], adjustments [{name, amount 必須}], attributes {名前: 値}, confidence 0〜1, duplicateOf, notReceipt, notes}。
-                    金額は円の整数。読めない値は null。非課税なら tax は {}。決まりにない項目も足してよい。review：{notes, basedOn latest.extraction.id}。note：{text}。
+                    金額は円の整数（外国のレシートは currency を書き、小数も可）。読めない値は null。非課税なら tax は {}。決まりにない項目も足してよい。review：{notes, basedOn latest.extraction.id}。note：{text}。
                     崩れていれば 400 で直す場所が返る。詳しくは api.md。
                 supersedes:
                   type: [string, 'null']
-                  description: 前の注釈の ID（直すときだけ）
+                  description: 置きかえる前の注釈の ID（任意。記録のためだけ。同じレシートにない ID なら 400）
       responses:
         '200':
           description: 足した注釈

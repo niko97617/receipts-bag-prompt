@@ -4,7 +4,7 @@
 
 1. **鍵を作る**：書き込み権限のある鍵を作る。
 2. **コネクターに登録する**：エージェントが接続（カスタムコネクター）の登録を始め、利用者には出てきた画面で鍵（`rb_…`）を入れてもらう。利用者は URL などを触らない。鍵をチャットに貼らせない。
-   - エージェントが用意する呼び方：入口 `https://asia-northeast1-receipts-bag-family.cloudfunctions.net/api`、鍵はベアラー（`Authorization: Bearer`）。REST なら [openapi.yaml](../openapi.yaml)、MCP なら `…/api/mcp`。
+   - エージェントが用意する呼び方：MCP の入口 `https://asia-northeast1-receipts-bag-family.cloudfunctions.net/api/mcp`、鍵はベアラー（`Authorization: Bearer`）。MCP なら画像がそのまま見られる（[openapi.yaml](../openapi.yaml) は ChatGPT 用で、画像を base64 の JSON で返す）。
    - つながったかは、レシートの一覧が取れるかで確かめる。
 3. **手順書を入れる**：[skills/receipt-reading.md](../skills/receipt-reading.md) を Muse のスキルとして保存する。
 4. **処理のタイミングを聞く**：毎日夜／週に数回／声をかけたときだけ（既定は毎日夜）。

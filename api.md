@@ -3,7 +3,7 @@
 LLM（エージェント）がレシートを読み、注釈を書き込むための入口。
 
 - 入口：`https://asia-northeast1-receipts-bag-family.cloudfunctions.net/api`
-- 鍵：アプリの「設定 → エージェントキー」で作る。`Authorization: Bearer rb_…`。鍵は作ったときに1回だけ見られる。取り消した鍵は 401。
+- 鍵：アプリで作る。`Authorization: Bearer rb_…`。鍵は作ったときに1回だけ見られる。取り消した鍵は 401。
 - 注釈の書き手（`by.name`）は、鍵の名前になる。
 - 鍵には「読み書き」（既定）と「見るだけ」がある。見るだけの鍵は GET だけ通り、ほかは 403。MCP では書くツール（`add_annotation`・`set_pending`）が出てこない。
 - ブラウザーからは呼べない（CORS の許可がない）。サーバー側から呼ぶ。
@@ -13,26 +13,29 @@ LLM（エージェント）がレシートを読み、注釈を書き込むた�
 
 | メソッド・パス | 何をする |
 |---|---|
-| `GET /v1/receipts` | レシートの一覧（新しい順）。`?pending=extraction`：その種類がまだのもの（古い順）。`?requires=extraction`：その種類があるものだけ。`?missing={種類}`：その種類がまだないものだけ（エージェントが自分で決めた種類の「まだ」を探す）。`requires`・`missing` はカンマ区切りで複数書ける。`?limit=`（既定 20・最大 100）・`?cursor=`（前の返事の `nextCursor`）・`?deleted=true`（消したものも。`pending` を付けたときは、消したものはいつも出ない） |
+| `GET /v1/receipts` | レシートの一覧（新しい順）。`?pending=extraction`：その種類がまだのもの（古い順）。`?requires=extraction`：その種類があるものだけ。`?missing={種類}`：その種類がまだないものだけ（エージェントが自分で決めた種類の「まだ」を探す）。`requires`・`missing` はカンマ区切りで複数書ける。`?limit=`（既定 20・最大 100）・`?cursor=`（前の返事の `nextCursor`）・`?deleted=true`（消したものも。`pending` を付けたときは、消したものはいつも出ない）。消したレシートも、ID を指定すれば読め、注釈も書ける |
 | `GET /v1/receipts/{id}` | レシート1件と、すべての注釈（古い順） |
 | `GET /v1/receipts/{id}/image` | 画像（`image/jpeg`）。`?format=openai` を付けると、ChatGPT の Actions が見られる形（`{ openaiFileResponse: [{ name, mime_type, content（base64） }] }`）で返す |
 | `POST /v1/receipts/{id}/annotations` | 注釈を足す。本文 `{ "kind": "extraction", "body": { … }, "supersedes": "前の注釈の ID（任意）" }` |
-| `POST /v1/receipts/{id}/pending` | 待ちを直す。本文 `{ "add": ["extraction"], "remove": [] }` |
-| `POST /v1/receipts` | レシートを上げる。本文は JPEG そのもの（`Content-Type: image/jpeg`。10MB まで）。`?capturedAt=`（ISO 8601。任意） |
+| `POST /v1/receipts/{id}/pending` | 待ちを直す。本文 `{ "add": ["extraction"], "remove": [] }`（どちらか一方は要る。待ちは 20 個まで。種類の名前の打ち間違いは確かめない） |
+| `POST /v1/receipts` | レシートを上げる。本文は JPEG そのもの（`Content-Type: image/jpeg`。10MB まで）。`?capturedAt=`（ISO 8601。任意。省いたときや読めない値のときは上げた時刻） |
 | `GET /v1/family` | メンバー・`pipeline`（新しいレシートに付く待ち） |
 
 - `kind` は英小文字・数字・`_`・`-`（40 文字まで）。`body` は JSON のオブジェクト（100KB まで）。
 - 決まった種類（`extraction`・`note`・`review`）に似た名前は、打ち間違いとして 400（「`review` の間違いでは」）。そのまま受けると、待ちから外れず毎回やり直すことになるため。断るのは、`_`・`-` を除くと同じ名前（`re-view`）・1〜2文字違い（`reviewd`・`notes`）・4文字以上で決まった種類と前方が重なる名前（`extract`・`review_flag`・`notebook`）。ほかの名前は自由（「自由な種類」）。
-- 中身が最新と同じ読み取り（`extraction`）を送り直しても、最新は変わらず、確認し直しにもならない（待ちからは外れる）。中身は body 全体で比べるので、`attributes` だけを変えても、読み取りが変わった扱いになる。
+- 中身が最新と同じ読み取り（`extraction`）を送り直しても、最新は変わらず、確認し直しにもならない（待ちからは外れる）。中身は body 全体で比べるので、`attributes` だけを変えても、読み取りが変わった扱いになる。同じ中身を送り直しても、確認待ち（`review`）は外れない。
+- `supersedes` は記録のためだけ（最新はいつも後から書いた注釈）。同じレシートにない注釈の ID なら 400。
 - 同じ注釈を2回送っても（タイムアウトで送り直した・2つのエージェントが同時に同じレシートを処理した）、2つ積まれるだけで壊れない。後から書いたほうが最新になる。
 - `pending`・`latest`・`reviewReasons` は、注釈を書いてから数秒あとに変わる（書く呼び出しの中では変わらない）。1回の処理の中では、済ませた ID を覚えて飛ばし、一覧は取り直さずに `nextCursor` で先へ進む。
+- 書く呼び出しが返す `id` は、その注釈の ID。中身が最新と同じ読み取りは最新にならないので、返った ID が `latest.extraction.id` になるとは限らない。`basedOn` には、読み直したレシートの `latest.extraction.id` を入れる。
+- 家族の `pipeline`（`GET /v1/family`）は、新しいレシートに付く待ち。`pipeline` で `extraction` のあとに置いた種類は、読み取りが新しくなると、その読み取りに基づいていなければ待ちに戻る（`basedOn` があればそれで、なければ書いた時刻で比べる）。
 - 返事はどれも JSON（画像を除く）。失敗は `{ ok: false, error }` と、401（鍵が違う）・403（見るだけの鍵で書こうとした）・400（中身がだめ）・404（ない）・413（大きすぎる）・500。
 
 ### 返事の形
 
 | 呼び出し | 返事 |
 |---|---|
-| 一覧 | `{ ok: true, receipts: [レシート], nextCursor }`（続きがなければ `nextCursor` は `null`） |
+| 一覧 | `{ ok: true, receipts: [レシート], nextCursor }`（続きがなければ `nextCursor` は `null`。`pending`・`requires`・`missing` を付けると、`limit` より少なくても、0 件でも続きがあることがある。`nextCursor` が `null` になるまで取る） |
 | 1件 | `{ ok: true, receipt: { レシート, annotations: [{ id, kind, by, createdAt, supersedes, body }] } }` |
 | 注釈を足す | `{ ok: true, id, kind }` |
 | 待ちを直す | `{ ok: true, id, pending }` |
@@ -46,7 +49,7 @@ LLM（エージェント）がレシートを読み、注釈を書き込むた�
   "id": "…",
   "createdAt": "2026-12-04T09:12:00.000Z",
   "capturedAt": "2026-12-04T09:11:58.000Z",
-  "createdBy": { "type": "member", "id": "uid…", "name": "はなこ" },
+  "createdBy": { "type": "member", "id": "uid…", "name": "メンバー名" },
   "image": { "width": 1240, "height": 2000, "bytes": 412345, "sha256": "…", "url": "/v1/receipts/…/image" },
   "pending": [],
   "reviewReasons": [],
@@ -79,6 +82,7 @@ LLM（エージェント）がレシートを読み、注釈を書き込むた�
 - `extraction` には `schemaVersion`（今は `1`）が入る。省けばサーバーが `1` を入れる。形を変えるときは版を上げ、読む側は版で分ける。
 - `review` は `notes`（文字列）と `basedOn` の型だけ見る。
 - ほかの種類（エージェントが自分で決めた `kind`）は確かめない。
+- 前に書かれた注釈は、今の決まりに合っていないことがある（2026-12-06 より前の `adjustments` に `amount` がないもの、アプリから書いた `note`・`review`）。読む側は、形が崩れていても止まらないように読む。
 
 ### `extraction`（読み取り）
 
@@ -101,7 +105,7 @@ LLM（エージェント）がレシートを読み、注釈を書き込むた�
 ```
 
 - 同じレシートを2回撮ったと思ったら `duplicateOf` に先のレシートの ID。レシートでなければ `notReceipt: true`。
-- 金額はすべて円の整数（`currency` が `JPY` 以外なら小数も可）。`total` は支払った額（値引き・ポイント利用のあと）。`tax` は税額（内税なら「内、消費税等」の内訳）。
+- 金額はすべて円の整数。外国のレシートは `currency`（`USD` など）を書く。`JPY` 以外なら小数も可。`total` は支払った額（値引き・ポイント利用のあと）。`tax` は税額（内税なら「内、消費税等」の内訳）。
 - `tax`・`taxBase` は、税がない（非課税）なら `{}`（空のオブジェクト）、読めていないなら `null` か省略。読めていないときに `{}` を書かない（2026-12-06 からの決まり。それより前の `{}` はどちらの意味か決まっていない）。
 - `items[].price` はその行の**値引き後の金額**（単価 × 数量 − 値引き）。品目の `price` を足すと `total` になるのが基本。合わないときは `notes` に理由を書く。
 - 読めない値は `null`。推測で埋めない。`confidence` は全体の自信（0〜1）。
@@ -130,7 +134,8 @@ LLM（エージェント）がレシートを読み、注釈を書き込むた�
 
 - 読み取りを直すなら、新しい `extraction` を足す。サーバーがもう一度確かめ、合っていれば `review` を外す。
 - 読み取りが合っていれば、`review` の注釈（`{ "notes": "ポイント 300 円を使ったため", "basedOn": "見た読み取りの ID" }`）を足す。待ちから外れる。
-- `basedOn` が最新の読み取りと違えば、確認待ちに残る（見ていない読み取りを「合っている」にしない）。
+- `basedOn` が最新の読み取りと違えば、確認待ちに残る（見ていない読み取りを「合っている」にしない）。`basedOn` を省くと、書いた時刻で比べる（最新の読み取りより後に書いた `review` なら外れる）。
+- 読み取りを直すつもりで同じ中身を送っても、確認待ちは外れない。
 - 品目の金額を、合計に合うように書き換えない。ポイントや値引きの行は `adjustments` に書く。
 - 確認待ちでないときは、`reviewReasons` は空で返る。
 
@@ -144,8 +149,8 @@ LLM（エージェント）がレシートを読み、注釈を書き込むた�
 
 - 名前は自由（英小文字・数字・`_`・`-`）。決まった種類に似た名前だけは断る（上の「REST」の決まり）。
 - まだのものは `GET /v1/receipts?missing={種類}&requires=extraction` で探す（読み取り済みで、その種類がまだのもの）。
-- 読み取りし直されたかは、エージェントが確かめる。もとにした読み取りの ID を `basedOn` に残しておき、`latest.extraction.id` と違えばやり直す。サーバーは待ちに戻さない。
-- `body.attributes`（名前と値のオブジェクト。値は文字列・数・真偽値）があれば、アプリで名前と値の組として利用者に見せる（`null`・空の文字列の値は出さない）。`body.notes`（文字列）も見せる。どちらも任意。
+- 読み取りし直されたかは、エージェントが確かめる。もとにした読み取りの ID を `basedOn` に残しておき、`latest.extraction.id` と違えばやり直す。サーバーは待ちに戻さない（家族の `pipeline` に入れた種類だけは戻す。上の「REST」）。
+- `body.attributes`（名前と値のオブジェクト。値は文字列・数・真偽値にする。サーバーは確かめない）があれば、アプリで名前と値の組として利用者に見せる（`null`・空の文字列の値は出さない）。`body.notes`（文字列）も見せる。どちらも任意。
 
 
 ## エージェントの動かし方の例
