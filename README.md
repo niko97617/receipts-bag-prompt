@@ -17,6 +17,7 @@
 
 | ファイル | 何か | 要るか |
 |---|---|---|
+| [setup.md](setup.md) | セットアップ：エージェントが最初に1回だけ行う初期設定（鍵の登録・照合するか・タイミング・Space） | 必須（最初に1回） |
 | [skills/receipt-reading.md](skills/receipt-reading.md) | 手順書の本体：レシートを読み、`extraction` を書く。確認待ちを見直す | 必須 |
 | [skills/ledger-matching.md](skills/ledger-matching.md) | 照合モジュールの型：家計簿の取引を日付と金額で探し、`ledger_match` を書く | 任意 |
 | [skills/ledger-moneyforward.md](skills/ledger-moneyforward.md) | 照合モジュールのマネーフォワード ME 用の実装 | 任意（MF を使う人） |
