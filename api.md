@@ -139,22 +139,8 @@ claude mcp add --transport http receipts-bag https://asia-northeast1-receipts-ba
 - 名前は自由（英小文字・数字・`_`・`-`）。決まった種類に似た名前だけは断る。
 - まだのものは `GET /v1/receipts?missing={種類}&requires=extraction` で探す（読み取り済みで、その種類がまだのもの）。
 - 読み取りし直されたかは、エージェントが確かめる。もとにした読み取りの ID を `basedOn` に残しておき、`latest.extraction.id` と違えばやり直す。サーバーは待ちに戻さない。
-- `body.label`（短い文字列。「照合済み」「家計簿になし」など）を入れると、アプリの一覧に印、詳細に1行出る。`body.notes` も詳細に出る。
+- `body.label`（文字列）があれば、アプリの一覧に印として、詳細に1行出る。`body.notes`（文字列）も詳細に出る。どちらも任意で、エージェントが使いたければ使う。
 
-照合の例（形は手順書 [skills/ledger-matching.md](skills/ledger-matching.md) の決め事。サーバーの決まりではない）：
-
-```json
-{
-  "status": "matched",
-  "label": "照合済み",
-  "ledger": "moneyforward",
-  "entryId": "…",
-  "entry": { "date": "2026-12-04", "amount": -3456, "description": "…", "account": "…" },
-  "diff": 0,
-  "basedOn": "照合に使った読み取り（latest.extraction.id）",
-  "notes": ""
-}
-```
 
 ## エージェントの動かし方の例
 

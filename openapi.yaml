@@ -125,7 +125,7 @@ paths:
                     payment, items [{name, price, qty}], currency "JPY", confidence 0〜1, duplicateOf レシートID か null,
                     notReceipt true/false, model, notes}。金額は円の整数。items の price はその行の値引き後の金額で、足すと total になるのが基本。
                     あってもよい：taxBase {"8": 対象額, "10": 対象額}・items の unitPrice・discount・reducedTax・code・phone・invoiceNumber。読めない値は null（推測で埋めない）。
-                    ledger_match（手順書の決め事。サーバーは確かめない）：{status matched|unmatched|ambiguous|skipped, label アプリに出す短い文字, ledger "moneyforward", entryId,
+                    ledger_match（手順書の決め事。サーバーは確かめない）：{status matched|unmatched|ambiguous|skipped, ledger "moneyforward", entryId,
                     entry {date, amount, description, account}, diff 円, notes, basedOn 照合に使った latest.extraction.id}。
                     note の形：{text}。
                     review の形：{notes, basedOn 見た latest.extraction.id}（確認待ちの読み取りが合っていたとき。直すときは extraction を足す）。

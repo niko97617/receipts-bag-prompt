@@ -23,17 +23,17 @@
 3. 1 件ずつ、`latest.extraction` の `date` と `total` で候補を探す。
    - 日付：前後 1 日まで（カード決済は計上日がずれることがある）。
    - 金額：`-total` と一致するもの（支出は負）。
-4. 結果を書く（下の形）。`basedOn` に、照合に使った `latest.extraction.id` を必ず入れる（あとで読み取りし直されたかを見分けるため）。`label` に状態の言葉を入れると、アプリの一覧に出る。
+4. 結果を書く（下の形）。`basedOn` に、照合に使った `latest.extraction.id` を必ず入れる（あとで読み取りし直されたかを見分けるため）。
 5. まだのものがなくなったら終わり。matched・unmatched・ambiguous・skipped の件数と、unmatched の一覧を報告する。
 
 ## 決め方（`status`）
 
-| 状態 | `label` | いつ |
-|---|---|---|
-| `matched` | 照合済み | 候補がちょうど 1 件 |
-| `ambiguous` | 候補が複数 | 候補が 2 件以上（同じ日に同じ金額など）。`notes` に候補を書く |
-| `unmatched` | 家計簿になし | 候補がない（まだ家計簿に入っていない・現金で記録していないなど） |
-| `skipped` | 照合しない | 照合しない（レシートでない・家計簿の対象外と決めたもの） |
+| 状態 | いつ |
+|---|---|
+| `matched` | 候補がちょうど 1 件 |
+| `ambiguous` | 候補が 2 件以上（同じ日に同じ金額など）。`notes` に候補を書く |
+| `unmatched` | 候補がない（まだ家計簿に入っていない・現金で記録していないなど） |
+| `skipped` | 照合しない（レシートでない・家計簿の対象外と決めたもの） |
 
 - 金額が少しだけ違う（ポイント充当など）ときは、`matched` にせず `ambiguous` にして、`diff` と `notes` に書く。
 - `notReceipt: true` のレシートは `skipped`。
@@ -43,7 +43,6 @@
 ```json
 {
   "status": "matched",
-  "label": "照合済み",
   "ledger": "moneyforward",
   "entryId": "家計簿の取引の ID",
   "entry": { "date": "2026-12-04", "amount": -878, "description": "マツモトキヨシ", "account": "PayPay" },
