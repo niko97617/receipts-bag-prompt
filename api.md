@@ -5,8 +5,9 @@ LLM（エージェント）がレシートを読み、注釈を書き込むた�
 - 入口：`https://asia-northeast1-receipts-bag-family.cloudfunctions.net/api`
 - 鍵：アプリの「設定 → エージェントキー」で作る。`Authorization: Bearer rb_…`
 - 鍵は家族ごと。鍵の名前（「読み取り（Claude）」など）が、注釈の書き手として残る。用途ごとに分けて作る。
-- 鍵には「読み書き」（既定。処理するエージェント）と「見るだけ」（表示の Space など）がある。見るだけの鍵は GET だけ通り、ほかは 403。MCP では書くツール（`add_annotation`・`set_pending`）が出てこない。
-- エージェントや Space への渡し方は [README.md](README.md)。
+- 鍵には「読み書き」（既定）と「見るだけ」がある。見るだけの鍵は GET だけ通り、ほかは 403。MCP では書くツール（`add_annotation`・`set_pending`）が出てこない。
+- ブラウザーからは呼べない（CORS の許可がない）。サーバー側から呼ぶ。
+- 連携先ごとのつなぎ方は [README.md](README.md)。
 
 ## REST
 
@@ -93,7 +94,6 @@ claude mcp add --transport http receipts-bag https://asia-northeast1-receipts-ba
 }
 ```
 
-- アプリの一覧は `store`・`total`・`date` を出す。
 - 同じレシートを2回撮ったと思ったら `duplicateOf` に先のレシートの ID。レシートでなければ `notReceipt: true`。
 - 金額はすべて円の整数（`currency` が `JPY` 以外なら小数も可）。`total` は支払った額（値引き・ポイント利用のあと）。`tax` は税額（内税なら「内、消費税等」の内訳）。
 - `items[].price` はその行の**値引き後の金額**（単価 × 数量 − 値引き）。品目の `price` を足すと `total` になるのが基本。合わないときは `notes` に理由を書く。
@@ -121,7 +121,7 @@ claude mcp add --transport http receipts-bag https://asia-northeast1-receipts-ba
 拾うのは `GET /v1/receipts?pending=review`。画像を見直して、どちらかを書く。
 
 - 読み取りを直すなら、新しい `extraction` を足す。サーバーがもう一度確かめ、合っていれば `review` を外す。
-- 読み取りが合っていれば、`review` の注釈（`{ "notes": "ポイント 300 円を使ったため", "basedOn": "見た読み取りの ID" }`）を足す。待ちから外れる。アプリの「読み取りは合っている」も同じ（`basedOn` を必ず入れる）。
+- 読み取りが合っていれば、`review` の注釈（`{ "notes": "ポイント 300 円を使ったため", "basedOn": "見た読み取りの ID" }`）を足す。待ちから外れる。
 - `basedOn` が最新の読み取りと違えば、確認待ちに残る（見ていない読み取りを「合っている」にしない）。
 - 品目の金額を、合計に合うように書き換えない。ポイントや値引きの行は `adjustments` に書く。
 - 確認待ちでないときは、`reviewReasons` は空で返る。
@@ -130,16 +130,16 @@ claude mcp add --transport http receipts-bag https://asia-northeast1-receipts-ba
 
 ### `note`（メモ）
 
-`{ "text": "実家へのお土産" }`。アプリで足すメモはこの形。
+`{ "text": "実家へのお土産" }`。
 
 ### 自由な種類（家計簿との照合など）
 
-アプリが知っている種類は `extraction`・`note`・`review` だけ。家計簿との照合のような処理は、エージェントが種類の名前と中身を決め、自分の処理の記録として注釈に書く。アプリとサーバーは中身を見ない（形も確かめない）。
+決まった種類は `extraction`・`note`・`review` だけ。家計簿との照合のような処理は、エージェントが種類の名前と中身を決め、自分の処理の記録として注釈に書く。サーバーは中身を見ない（形も確かめない）。
 
 - 名前は自由（英小文字・数字・`_`・`-`）。決まった種類に似た名前だけは断る。
 - まだのものは `GET /v1/receipts?missing={種類}&requires=extraction` で探す（読み取り済みで、その種類がまだのもの）。
 - 読み取りし直されたかは、エージェントが確かめる。もとにした読み取りの ID を `basedOn` に残しておき、`latest.extraction.id` と違えばやり直す。サーバーは待ちに戻さない。
-- `body.attributes`（名前と値のオブジェクト。名前は文字列、値は文字列・数・真偽値）があれば、アプリの詳細に、その種類の欄として名前と値の組が並ぶ（名前の順。`null` の値は出さない）。`body.notes`（文字列）も詳細に出る。どちらも任意で、エージェントが使いたければ使う。一覧には出ない。
+- `body.attributes`（名前と値のオブジェクト。名前は文字列、値は文字列・数・真偽値）があれば、アプリのレシートの詳細に、名前と値の組として出る（`null` の値は出さない）。`body.notes`（文字列）も出る。どちらも任意。
 
 
 ## エージェントの動かし方の例

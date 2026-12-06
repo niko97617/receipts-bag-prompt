@@ -1,46 +1,30 @@
 # レシートBOX 連携キット
 
-レシートBOX（家族でレシートを撮って貯める iPhone アプリ）を、エージェント（Muse・ChatGPT・Claude など）につなぐための手順書と API の決まり。
+レシートBOX の API の使い方と、連携先ごとのつなぎ方。
 
-本体は、コネクター ＋ 読み取りの手順書（＋ 照合モジュール）。撮った写真がデータになるところがすべて。見るのはアプリでできる（読み取り結果・確認待ち）。「今月いくら使った？」のような見方は、聞かれたときにエージェントが API を読んで答える。表示（Space）は、欲しい人向けの追加テンプレート。
+## API
 
-## 1世帯の形
+| ファイル | 中身 |
+|---|---|
+| [api.md](api.md) | API の決まり（REST・MCP・注釈の形） |
+| [openapi.yaml](openapi.yaml) | REST の定義（OpenAPI） |
 
-| 役 | 人数 | 使うもの | 鍵 |
-|---|---|---|---|
-| 処理する人 | 1 人 | エージェント ＋ 手順書（スキル） | 読み書きの鍵（コネクターに登録） |
-| 見る人 | 何人でも | アプリ（家族に入る）。欲しければ Space | 要らない（Space を作るときだけ見るだけの鍵） |
+## 手順書
 
-- レシートを上げるのは家族のだれでもよい（アプリの同じ家族に上げる）。
-- 読み取り・照合をするのは 1 人のエージェントに寄せる。2 人で処理しても壊れはしないが、同じ注釈が二重に積まれる。
-- 鍵はアプリの「設定 → エージェントキー → 鍵を作る」で作る。Space 用の鍵は「見るだけ」をオンにする。どちらもアプリから取り消せる。
+エージェントに読ませる、API を使った処理の手順。
 
-## 中身
+| ファイル | 中身 |
+|---|---|
+| [skills/receipt-reading.md](skills/receipt-reading.md) | 読み取り：レシートを読み、`extraction` を書く。確認待ちを見直す |
+| [skills/ledger-matching.md](skills/ledger-matching.md) | 家計簿との照合（型）：家計簿の取引を日付と金額で探し、`ledger_match` を書く |
+| [skills/ledger-moneyforward.md](skills/ledger-moneyforward.md) | 照合のマネーフォワード ME 用の実装 |
 
-### 本体
+## 連携先
 
-| ファイル | 何か | 要るか |
-|---|---|---|
-| [setup.md](setup.md) | セットアップ：エージェントが最初に1回だけ行う初期設定（鍵の登録・タイミング・処理用チャット） | 必須（最初に1回） |
-| [skills/receipt-reading.md](skills/receipt-reading.md) | 手順書の本体：レシートを読み、`extraction` を書く。確認待ちを見直す | 必須 |
-| [skills/ledger-matching.md](skills/ledger-matching.md) | 照合モジュールの型：家計簿の取引を日付と金額で探し、`ledger_match` を書く | 任意 |
-| [skills/ledger-moneyforward.md](skills/ledger-moneyforward.md) | 照合モジュールのマネーフォワード ME 用の実装 | 任意（MF を使う人） |
-| [connector.md](connector.md) | 処理側のエージェントに鍵を登録する手順と、API の呼び方 | 必須 |
-| [api.md](api.md) | API の決まり（REST・MCP・注釈の形） | 参照 |
-| [openapi.yaml](openapi.yaml) | REST の定義（ChatGPT の GPT の Actions などに読み込ませる） | REST でつなぐとき |
+| ファイル | 中身 |
+|---|---|
+| [integrations/muse.md](integrations/muse.md) | Muse（Meta）：鍵の登録・処理用チャット・ふだんの頼み方 |
+| [integrations/chatgpt.md](integrations/chatgpt.md) | ChatGPT：GPT の Actions でつなぐ |
+| [integrations/claude.md](integrations/claude.md) | Claude：MCP でつなぐ |
 
-### 追加テンプレート（任意）
-
-| ファイル | 何か | 向いているとき |
-|---|---|---|
-| [space.md](space.md) | Space の雛形：見るだけの鍵で API を読んで出す | 月ごとの合計や推移を画面でいつも眺めたい・アプリを持っていない人に見せたい |
-
-Space は各世帯が自由に作ってよい。キットは雛形を置くだけ。
-
-照合しない家族は、手順書の本体だけ入れる。照合はアプリの決まった処理ではなく、照合モジュールが自分で管理する（`missing=ledger_match` で探す）。
-
-## 決まりの正
-
-注釈の形と API の細かい決まりは [api.md](api.md) が正。手順書はそれを、エージェントが従う手順に直したもの。食い違ったら api.md に合わせる。
-
-API はアプリのリポジトリ（非公開）で作っていて、変わったらここも直す。
+決まりの正は [api.md](api.md)。手順書・連携先の書き方と食い違ったら api.md に合わせる。
