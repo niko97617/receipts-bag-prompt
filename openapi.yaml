@@ -116,14 +116,14 @@ paths:
               properties:
                 kind:
                   type: string
-                  description: 種類。extraction（読み取り）・review（確認）・note（メモ）はこの綴りのまま。ほかは自由
+                  description: 種類。extraction（読み取り）・review（確認）・note（メモ）・location（場所）はこの綴りのまま。ほかは自由
                 body:
                   type: object
                   additionalProperties: true
                   description: >-
                     extraction：{store, date "YYYY-MM-DD", time "HH:MM", total 円, tax {"8": 円}, payment,
                     items [{name, price 値引き後, qty}], adjustments [{name, amount 必須}], attributes {名前: 値}, confidence 0〜1, duplicateOf, notReceipt, notes}。
-                    金額は円の整数（外国のレシートは currency を書き、小数も可）。読めない値は null。非課税なら tax は {}。決まりにない項目も足してよい。review：{notes, basedOn latest.extraction.id}。note：{text}。
+                    金額は円の整数（外国のレシートは currency を書き、小数も可）。読めない値は null。非課税なら tax は {}。決まりにない項目も足してよい。review：{notes, basedOn latest.extraction.id}。note：{text}。location：{lat, lng}（組。両方 null は場所なし）。
                     崩れていれば 400 で直す場所が返る。詳しくは api.md。
                 supersedes:
                   type: [string, 'null']
