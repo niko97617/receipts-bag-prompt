@@ -25,4 +25,10 @@
 | [integrations/chatgpt.md](integrations/chatgpt.md) | ChatGPT：GPT の Actions でつなぐ |
 | [integrations/claude.md](integrations/claude.md) | Claude：MCP でつなぐ |
 
+## 例
+
+| ファイル | 中身 |
+|---|---|
+| [examples/space.md](examples/space.md) | Space から見るだけの鍵で読み、レシートを一覧にする |
+
 決まりの正は [api.md](api.md)。手順書・連携先の書き方と食い違ったら api.md に合わせる。

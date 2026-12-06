@@ -1,0 +1,37 @@
+# 例：Space から読む（見るだけの鍵）
+
+見るだけの鍵で API を読み、レシートを一覧にする例。
+
+## 鍵と呼び方
+
+- 鍵はアプリの「設定 → エージェントキー → 鍵を作る」で「見るだけ」をオンにして作る。GET だけ通り、書く呼び出しは 403。
+- API は Space のサーバー側から呼ぶ（ブラウザーからは呼べない）。鍵はサーバー側の設定に置き、ブラウザーで動くコードには書かない。
+
+## 読むもの
+
+| 出すもの | 呼び出し |
+|---|---|
+| 一覧（新しい順） | `GET /v1/receipts?limit=50`。続きは `nextCursor` を `cursor` に |
+| 1 件の中身と注釈 | `GET /v1/receipts/{id}` |
+| 画像 | `GET /v1/receipts/{id}/image`（JPEG） |
+
+## 一覧の 1 行
+
+| 出すもの | どこから |
+|---|---|
+| 店名 | `latest.extraction.body.store`（なければ「読み取り待ち」） |
+| 日付・時刻 | `latest.extraction.body.date`・`time`（なければ `capturedAt`） |
+| 金額 | `latest.extraction.body.total` |
+| 撮った人 | `createdBy.name` |
+| 読み取り待ち | `pending` に `extraction` |
+| 確認待ち | `pending` に `review`（理由は `reviewReasons`） |
+| 重複かも | `latest.extraction.body.duplicateOf` がある |
+
+## 月ごとの合計
+
+`latest.extraction.body.date` の月ごとに `total` を足す。`notReceipt: true` と `duplicateOf` があるものは除く。
+
+## 気をつけること
+
+- 一覧は 1 回 100 件まで。全部を出すときは `nextCursor` をたどる。
+- 画像は 1 枚 1MB ほど。一覧では読まず、開いたときだけ読む。

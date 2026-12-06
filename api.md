@@ -4,7 +4,7 @@ LLM（エージェント）がレシートを読み、注釈を書き込むた�
 
 - 入口：`https://asia-northeast1-receipts-bag-family.cloudfunctions.net/api`
 - 鍵：アプリの「設定 → エージェントキー」で作る。`Authorization: Bearer rb_…`
-- 鍵は家族ごと。鍵の名前（「読み取り（Claude）」など）が、注釈の書き手として残る。用途ごとに分けて作る。
+- 注釈の書き手（`by.name`）は、鍵の名前になる。
 - 鍵には「読み書き」（既定）と「見るだけ」がある。見るだけの鍵は GET だけ通り、ほかは 403。MCP では書くツール（`add_annotation`・`set_pending`）が出てこない。
 - ブラウザーからは呼べない（CORS の許可がない）。サーバー側から呼ぶ。
 - 連携先ごとのつなぎ方は [README.md](README.md)。
