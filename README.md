@@ -16,8 +16,6 @@
 | ファイル | 中身 |
 |---|---|
 | [skills/receipt-reading.md](skills/receipt-reading.md) | 読み取り：レシートを読み、`extraction` を書く。確認待ちを見直す |
-| [skills/ledger-matching.md](skills/ledger-matching.md) | 家計簿との照合（型）：家計簿の取引を日付と金額で探し、`ledger_match` を書く |
-| [skills/ledger-moneyforward.md](skills/ledger-moneyforward.md) | 照合のマネーフォワード ME 用の実装 |
 
 ## 連携先
 

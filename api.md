@@ -13,7 +13,7 @@ LLM（エージェント）がレシートを読み、注釈を書き込むた�
 
 | メソッド・パス | 何をする |
 |---|---|
-| `GET /v1/receipts` | レシートの一覧（新しい順）。`?pending=extraction`：その種類がまだのもの（古い順）。`?requires=extraction`：その種類があるものだけ。`?missing=ledger_match`：その種類がまだないものだけ（エージェントが自分で決めた種類の「まだ」を探す）。`?limit=`（既定 20・最大 100）・`?cursor=`（前の返事の `nextCursor`）・`?deleted=true`（消したものも） |
+| `GET /v1/receipts` | レシートの一覧（新しい順）。`?pending=extraction`：その種類がまだのもの（古い順）。`?requires=extraction`：その種類があるものだけ。`?missing={種類}`：その種類がまだないものだけ（エージェントが自分で決めた種類の「まだ」を探す）。`?limit=`（既定 20・最大 100）・`?cursor=`（前の返事の `nextCursor`）・`?deleted=true`（消したものも） |
 | `GET /v1/receipts/{id}` | レシート1件と、すべての注釈（古い順） |
 | `GET /v1/receipts/{id}/image` | 画像（`image/jpeg`）。`?format=openai` を付けると、ChatGPT の Actions が見られる形（`{ openaiFileResponse: [{ name, mime_type, content（base64） }] }`）で返す |
 | `POST /v1/receipts/{id}/annotations` | 注釈を足す。本文 `{ "kind": "extraction", "body": { … }, "supersedes": "前の注釈の ID（任意）" }` |
@@ -72,7 +72,7 @@ claude mcp add --transport http receipts-bag https://asia-northeast1-receipts-ba
 - 確かめるのは、書いてある項目の型だけ。どの項目も省いてよく、`null` も通る（`note` の `text` だけは要る）。ここにない項目は足してよい。
 - `extraction` には `schemaVersion`（今は `1`）が入る。省けばサーバーが `1` を入れる。形を変えるときは版を上げ、読む側は版で分ける。
 - `review` は `notes`（文字列）と `basedOn` の型だけ見る。
-- ほかの種類（家計簿との照合など、エージェントが自分で決めた `kind`）は確かめない。
+- ほかの種類（エージェントが自分で決めた `kind`）は確かめない。
 
 ### `extraction`（読み取り）
 
@@ -99,7 +99,7 @@ claude mcp add --transport http receipts-bag https://asia-northeast1-receipts-ba
 - `items[].price` はその行の**値引き後の金額**（単価 × 数量 − 値引き）。品目の `price` を足すと `total` になるのが基本。合わないときは `notes` に理由を書く。
 - 読めない値は `null`。推測で埋めない。`confidence` は全体の自信（0〜1）。
 
-あってもよい項目（照合や確かめに役立つもの）：
+あってもよい項目：
 
 | 項目 | 中身 |
 |---|---|
@@ -126,15 +126,13 @@ claude mcp add --transport http receipts-bag https://asia-northeast1-receipts-ba
 - 品目の金額を、合計に合うように書き換えない。ポイントや値引きの行は `adjustments` に書く。
 - 確認待ちでないときは、`reviewReasons` は空で返る。
 
-照合などほかの処理は、確認待ちでも進めてよい（合計は合っていることが多いため）。
-
 ### `note`（メモ）
 
 `{ "text": "実家へのお土産" }`。
 
-### 自由な種類（家計簿との照合など）
+### 自由な種類
 
-決まった種類は `extraction`・`note`・`review` だけ。家計簿との照合のような処理は、エージェントが種類の名前と中身を決め、自分の処理の記録として注釈に書く。サーバーは中身を見ない（形も確かめない）。
+決まった種類は `extraction`・`note`・`review` だけ。ほかの処理は、エージェントが種類の名前と中身を決め、自分の処理の記録として注釈に書く。サーバーは中身を見ない（形も確かめない）。
 
 - 名前は自由（英小文字・数字・`_`・`-`）。決まった種類に似た名前だけは断る。
 - まだのものは `GET /v1/receipts?missing={種類}&requires=extraction` で探す（読み取り済みで、その種類がまだのもの）。
@@ -153,9 +151,3 @@ claude mcp add --transport http receipts-bag https://asia-northeast1-receipts-ba
 
 1. `GET /v1/receipts?pending=review` で、怪しい読み取りを取る。`reviewReasons` に理由がある。
 2. 画像を見直し、直すなら `extraction`、合っていれば `review` を書く。
-
-照合（エージェントが決める処理の例）：
-
-1. `GET /v1/receipts?missing=ledger_match&requires=extraction` で、読み取り済みで照合がまだのものを取る。
-2. 家計簿の明細と `latest.extraction` の日付・金額を突き合わせ、`ledger_match` を書く（`basedOn` に読み取りの ID）。
-3. 照合済みでも `latest.ledger_match.body.basedOn` と `latest.extraction.id` が違うもの（読み取りし直された）は、照合し直す。

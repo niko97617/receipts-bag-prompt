@@ -1,9 +1,9 @@
 openapi: 3.1.0
-# ChatGPT の GPT（カスタム GPT）の「Actions」に貼る定義。使い方は docs/gpt.md、API の決まりは docs/api.md
+# ChatGPT の GPT（カスタム GPT）の「Actions」に貼る定義。使い方は integrations/chatgpt.md、API の決まりは api.md
 info:
   title: レシートBOX
   version: 1.0.0
-  description: 家族が撮ったレシートを読み、読み取り結果や家計簿との照合結果を「注釈」として書き込む。
+  description: 家族が撮ったレシートを読み、読み取り結果などを「注釈」として書き込む。
 servers:
   - url: https://asia-northeast1-receipts-bag-family.cloudfunctions.net/api
 security:
@@ -35,7 +35,7 @@ paths:
           schema: { type: string }
         - name: missing
           in: query
-          description: この種類の注釈がまだないものだけ（ledger_match など、自分で決めた種類の「まだ」を探す）
+          description: この種類の注釈がまだないものだけ（自分で決めた種類の「まだ」を探す）
           schema: { type: string }
         - name: limit
           in: query
@@ -102,7 +102,7 @@ paths:
   /v1/receipts/{id}/annotations:
     post:
       operationId: addAnnotation
-      summary: レシートに注釈を足す（読み取り・照合・メモ）
+      summary: レシートに注釈を足す（読み取り・確認・メモなど）
       description: 注釈は足すだけで直せない。直すときは新しい注釈を足し、supersedes に前の注釈の ID を入れる。足すと、その種類は待ちから外れる。
       parameters:
         - $ref: '#/components/parameters/ReceiptId'
@@ -116,7 +116,7 @@ paths:
               properties:
                 kind:
                   type: string
-                  description: 種類。extraction（読み取り）・review（確認）・note（メモ）はこの綴りのまま。ほかは自由（家計簿との照合は ledger_match）
+                  description: 種類。extraction（読み取り）・review（確認）・note（メモ）はこの綴りのまま。ほかは自由
                 body:
                   type: object
                   additionalProperties: true
@@ -125,8 +125,6 @@ paths:
                     payment, items [{name, price, qty}], currency "JPY", confidence 0〜1, duplicateOf レシートID か null,
                     notReceipt true/false, model, notes}。金額は円の整数。items の price はその行の値引き後の金額で、足すと total になるのが基本。
                     あってもよい：taxBase {"8": 対象額, "10": 対象額}・items の unitPrice・discount・reducedTax・code・phone・invoiceNumber。読めない値は null（推測で埋めない）。
-                    ledger_match（手順書の決め事。サーバーは確かめない）：{status matched|unmatched|ambiguous|skipped, ledger "moneyforward", entryId,
-                    entry {date, amount, description, account}, diff 円, notes, basedOn 照合に使った latest.extraction.id}。
                     note の形：{text}。
                     review の形：{notes, basedOn 見た latest.extraction.id}（確認待ちの読み取りが合っていたとき。直すときは extraction を足す）。
                     extraction で、ポイント・値引きなど品目にない増減は adjustments [{name, amount}] に書く（品目の金額を合計に合うよう書き換えない）。
