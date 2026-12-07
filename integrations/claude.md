@@ -26,4 +26,4 @@
 
 3. 手順書 [skills/receipt-reading.md](../skills/receipt-reading.md) を読ませて、処理を頼む（Claude Code なら `@skills/receipt-reading.md`、Desktop ならプロジェクトの指示に貼る）。
 
-ツールは `list_receipts`・`get_receipt`・`add_annotation`・`set_pending`・`search_records`・`record_totals`。決まりは [api.md](../api.md)。
+ツールは `list_receipts`・`get_receipt`・`add_annotation`・`set_pending`・`search_records`・`record_totals`・`list_records`・`get_purchase`・`submit_purchases`・`add_purchase_annotation`。決まりは [api.md](../api.md)。

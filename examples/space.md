@@ -32,7 +32,7 @@
 
 ## 月ごとの合計
 
-`GET /v1/totals?groupBy=month` の `months`。消したもの・`notReceipt: true`・`duplicateOf` があるものは入っていない。`unknown` は合計が読めていないレシート、`unread` はまだ読んでいないレシートの数（どちらも足した額には入らない）。
+`GET /v1/totals?groupBy=month` の `months`。レシートと買い物（ネットの注文など）を足し、返金を引いたもの。レシートだけなら `&source=receipt`。消したもの・`notReceipt: true`・取り消した買い物・重なり（`duplicateOf` など）は入っていない。`unknown` は合計が読めていないレシート、`unread` はまだ読んでいないレシートの数（どちらも足した額には入らない）。
 
 ## 気をつけること
 
