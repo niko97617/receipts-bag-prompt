@@ -19,6 +19,81 @@ paths:
           content:
             application/json:
               schema: { type: object, additionalProperties: true }
+  /v1/search:
+    get:
+      operationId: searchRecords
+      summary: 買ったものを品目で探す
+      description: 品目の name・genericName・店・メモで探す。意味では探さないので、言い換え（掃除機、クリーナー、ダイソン）を q に並べる（「または」）。1つの q の中を空白で区切ると「すべて含む」。消したもの・まだ読み取りがないもの・レシートでないもの・duplicateOf（先が数えられているとき）のものは出ない。1行に品目1つ（店・メモだけで当たったら item は null）、新しい順。total はレシートの合計で、同じレシートの行に繰り返し出る。
+      parameters:
+        - name: q
+          in: query
+          required: true
+          description: 探す言葉。並べると「または」（q=掃除機&q=クリーナー。| や , で区切ってもよい）。1つの中を空白で区切ると「すべて含む」
+          style: form
+          explode: true
+          schema: { type: array, items: { type: string } }
+        - name: from
+          in: query
+          description: この日から（YYYY-MM-DD。日本時間）
+          schema: { type: string }
+        - name: to
+          in: query
+          description: この日まで（YYYY-MM-DD。含む）
+          schema: { type: string }
+        - name: limit
+          in: query
+          description: 行の数（既定 50・最大 200）
+          schema: { type: integer, minimum: 1, maximum: 200 }
+      responses:
+        '200':
+          description: 当たった品目
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  rows:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id: { type: string }
+                        source: { type: string, description: 今は receipt だけ }
+                        date: { type: [string, 'null'] }
+                        store: { type: [string, 'null'] }
+                        total: { type: [number, 'null'] }
+                        currency: { type: string }
+                        item:
+                          type: [object, 'null']
+                          properties:
+                            name: { type: [string, 'null'] }
+                            genericName: { type: [string, 'null'] }
+                            price: { type: [number, 'null'] }
+                            qty: { type: [number, 'null'] }
+                  truncated: { type: boolean, description: true なら limit を超えた行がある }
+  /v1/totals:
+    get:
+      operationId: recordTotals
+      summary: いくら使ったか
+      description: 読み取りの total を通貨ごとに足す。unknown は合計が読めていないレシートの数（total には入らない）。unread はまだ読み取りがないレシートの数（日付は撮った日）。groupBy=month なら months に月ごとも。
+      parameters:
+        - name: from
+          in: query
+          description: この日から（YYYY-MM-DD。日本時間）
+          schema: { type: string }
+        - name: to
+          in: query
+          description: この日まで（YYYY-MM-DD。含む）
+          schema: { type: string }
+        - name: groupBy
+          in: query
+          schema: { type: string, enum: [month] }
+      responses:
+        '200':
+          description: 合計
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
   /v1/receipts:
     get:
       operationId: listReceipts
@@ -122,7 +197,7 @@ paths:
                   additionalProperties: true
                   description: >-
                     extraction：{store, date "YYYY-MM-DD", time "HH:MM", total 円, tax {"8": 円}, payment {method cash・card・emoney・qr・voucher・other, label 印字のまま, amount, card {brand, issuer, last4 数字4桁, approvalNumber, slipNumber, installment}},
-                    loyalty [{program, memberLast4, earned, balance, expiresAt}], items [{name, price 値引き後, qty}], adjustments [{name, amount 必須}], attributes {名前: 値}, confidence 0〜1, duplicateOf, notReceipt, notes}。
+                    loyalty [{program, memberLast4, earned, balance, expiresAt}], items [{name, genericName 探すときのふつうの名前1語（ダイソン V12→掃除機）, price 値引き後, qty}], adjustments [{name, amount 必須}], attributes {名前: 値}, confidence 0〜1, duplicateOf, notReceipt, notes}。
                     金額は円の整数（外国のレシートは currency を書き、小数も可）。読めない値は null。非課税なら tax は {}。payment は文字列ではなくオブジェクト（schemaVersion 2）。payment.card はこの6項目だけ。決まりにない項目も足してよい。review：{notes, basedOn latest.extraction.id}。note：{text}。shop：{name, lat, lng, address, source}（name は店の名前のまま。null は店なし。lat・lng は組）。
                     崩れていれば 400 で直す場所が返る。詳しくは api.md。
                 supersedes:

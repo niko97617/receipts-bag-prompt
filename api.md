@@ -20,6 +20,8 @@ LLM（エージェント）がレシートを読み、注釈を書き込むた�
 | `POST /v1/receipts/{id}/pending` | 待ちを直す。本文 `{ "add": ["extraction"], "remove": [] }`（どちらか一方は要る。待ちは 20 個まで。種類の名前の打ち間違いは確かめない） |
 | `POST /v1/receipts` | レシートを上げる。本文は JPEG そのもの（`Content-Type: image/jpeg`。10MB まで）。`?capturedAt=`（ISO 8601。任意。省いたときや読めない値のときは上げた時刻） |
 | `GET /v1/family` | メンバー |
+| `GET /v1/search` | 買ったものを品目で探す。`?q=`（要る。品目の `name`・`genericName`・店・メモで探す。`q=掃除機&q=クリーナー` と並べるか、`\|`・`,` で区切ると「または」。1つの `q` の中を空白で区切ると「すべて含む」（`q=洗剤 西友`））・`?from=`・`?to=`（`YYYY-MM-DD`。日本時間の日付。両端を含む）・`?limit=`（行の数。既定 50・最大 200） |
+| `GET /v1/totals` | いくら使ったか（読み取りの `total` を足したもの。まだ読んでいないレシートは `unread` に数える）。`?from=`・`?to=`・`?groupBy=month`（月ごとにも） |
 
 - `kind` は英小文字・数字・`_`・`-`（40 文字まで）。`body` は JSON のオブジェクト（100KB まで）。
 - 決まった種類（`extraction`・`note`・`review`・`shop`）に似た名前は、打ち間違いとして 400（「`review` の間違いでは」）。そのまま受けると、待ちから外れず毎回やり直すことになるため。断るのは、`_`・`-` を除くと同じ名前（`re-view`）・1〜2文字違い（`reviewd`・`notes`）・4文字以上で決まった種類と前方が重なる名前（`extract`・`review_flag`・`notebook`）。ほかの名前は自由（「自由な種類」）。
@@ -29,6 +31,8 @@ LLM（エージェント）がレシートを読み、注釈を書き込むた�
 - `pending`・`latest`・`reviewReasons` は、注釈を書いてから数秒あとに変わる（書く呼び出しの中では変わらない）。1回の処理の中では、済ませた ID を覚えて飛ばし、一覧は取り直さずに `nextCursor` で先へ進む。
 - 書く呼び出しが返す `id` は、その注釈の ID。中身が最新と同じ読み取りは最新にならないので、返った ID が `latest.extraction.id` になるとは限らない。`basedOn` には、読み直したレシートの `latest.extraction.id` を入れる。
 - 新しいレシートには、読み取りの待ち（`extraction`）だけが付く。
+- 探す・合計に入るのは、消していない・読み取りがある・`notReceipt` でないレシート。`duplicateOf`（撮り直し）は、先のレシートが数えられているときだけ効く（先を消した・レシートでないとしたら、撮り直しのほうを数える。印が連なれば1つずつたどる）。日付は読み取りの `date`、なければ撮った日（日本時間）。店はメンバーが選んだ店（`shop`）、なければ読み取りの `store`。
+- 探す文字は、全角・半角、大文字・小文字、カタカナ・ひらがな、空白をそろえて、含むかで比べる。意味では探さないので、言い換え（「掃除機」「クリーナー」「ダイソン」）は呼ぶ側が並べる。
 - 返事はどれも JSON（画像を除く）。失敗は `{ ok: false, error }` と、401（鍵が違う）・403（見るだけの鍵で書こうとした）・400（中身がだめ）・404（ない。レシートが見つからないときは、受け取った ID をメッセージに返す。一覧の `id` と1文字ずつ見比べる）・413（大きすぎる）・500。
 
 ### 返事の形
@@ -41,6 +45,8 @@ LLM（エージェント）がレシートを読み、注釈を書き込むた�
 | 待ちを直す | `{ ok: true, id, pending }` |
 | レシートを上げる | `{ ok: true, receipt: レシート }` |
 | 家族 | `{ ok: true, id, members: [{ id, name }] }` |
+| 探す | `{ ok: true, rows: [{ id, source, date, store, total, currency, item: { name, genericName, price, qty } }], truncated }`（`source` は今は `receipt` だけ。1行に品目1つ。`total` はレシートの合計で、同じレシートの行に繰り返し出る（行を足さない。使った額は合計で）。新しい順（同じ日は撮った時刻の新しい順）。品目の名前は 120 文字まで。店・メモだけで当たったレシートは `item: null` の1行。`truncated` が `true` なら `limit` を超えた行がある。期間を絞る） |
+| 合計 | `{ ok: true, from, to, totals: [{ currency, total, count, unknown }], unread, months: [{ month: "2026-12", totals: […], unread }] }`（通貨ごと。`count` は数えたレシートの数、`unknown` はそのうち合計が読めていないものの数で、`total` には入っていない。`unread` はまだ読み取りがないレシートの数（日付は撮った日）。`months` は `groupBy=month` のときだけ） |
 
 レシート：
 
@@ -69,6 +75,8 @@ LLM（エージェント）がレシートを読み、注釈を書き込むた�
 | `get_receipt` | 1件と注釈。`include_image: true`（既定）で画像も返す |
 | `add_annotation` | 注釈を足す（`receipt_id`・`kind`・`body`・`supersedes`） |
 | `set_pending` | 待ちを直す（`receipt_id`・`add`・`remove`） |
+| `search_records` | 品目で探す（`q`（言葉の配列。「または」）・`from`・`to`・`limit`）。返事は `GET /v1/search` と同じ |
+| `record_totals` | いくら使ったか（`from`・`to`・`group_by: "month"`）。返事は `GET /v1/totals` と同じ |
 
 - ツールの失敗（形が違う・ないなど）は、`isError: true` の結果で返る。中身に直し方が書いてある。
 - `GET /mcp` は 405。まとめて送る（JSON-RPC の配列）ことはできない。
@@ -100,7 +108,7 @@ LLM（エージェント）がレシートを読み、注釈を書き込むた�
     "amount": 3456,
     "card": { "brand": "Mastercard", "issuer": "イオン", "last4": "2317", "approvalNumber": "123456", "slipNumber": "01234", "installment": "1回払い" }
   },
-  "items": [{ "name": "牛乳", "price": 238, "qty": 1 }],
+  "items": [{ "name": "明治おいしい牛乳 900ml", "genericName": "牛乳", "price": 238, "qty": 1 }],
   "currency": "JPY",
   "confidence": 0.9,
   "duplicateOf": null,
@@ -119,6 +127,7 @@ LLM（エージェント）がレシートを読み、注釈を書き込むた�
   - そのほかの項目（電子マネーの残高、QR の取引番号など）は、`payment` に自由に足してよい。
 - 金額はすべて円の整数。外国のレシートは `currency`（`USD` など）を書く。`JPY` 以外なら小数も可。`total` は支払った額（値引き・ポイント利用のあと）。`tax` は税額（内税なら「内、消費税等」の内訳）。
 - `tax`・`taxBase` は、税がない（非課税）なら `{}`（空のオブジェクト）、読めていないなら `null` か省略。読めていないときに `{}` を書かない（2026-12-06 からの決まり。それより前の `{}` はどちらの意味か決まっていない）。
+- `items[].genericName` は、人が探すときのいちばんふつうの名前を1語（「ダイソン V12 Detect Slim」→「掃除機」、「キュキュット 詰替」→「洗剤」）。迷ったら広いほう。品目の名前が商品名でも、探して当たるように。
 - `items[].price` はその行の**値引き後の金額**（単価 × 数量 − 値引き）。品目の `price` を足すと `total` になるのが基本。合わないときは `notes` に理由を書く。
 - 読めない値は `null`。推測で埋めない。`confidence` は全体の自信（0〜1）。
 
@@ -189,3 +198,8 @@ LLM（エージェント）がレシートを読み、注釈を書き込むた�
 
 1. `GET /v1/receipts?pending=review` で、怪しい読み取りを取る。`reviewReasons` に理由がある。
 2. 画像を見直し、直すなら `extraction`、合っていれば `review` を書く。
+
+「掃除機はいつ買った？」「今月いくら使った？」：
+
+1. 言い換えを並べて `GET /v1/search?q=掃除機&q=クリーナー&q=ダイソン` を呼ぶ。くわしく見たいレシートは `GET /v1/receipts/{id}`。
+2. 使った額は `GET /v1/totals?from=2026-12-01&to=2026-12-31`。`unknown`・`unread` が 0 でなければ、合計が読めていない・まだ読んでいないレシートがあり、そのぶん少ないと伝える。

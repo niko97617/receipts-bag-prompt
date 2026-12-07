@@ -15,12 +15,14 @@
 | 一覧（新しい順） | `GET /v1/receipts?limit=50`。続きは `nextCursor` を `cursor` に |
 | 1 件の中身と注釈 | `GET /v1/receipts/{id}` |
 | 画像 | `GET /v1/receipts/{id}/image`（JPEG） |
+| 品目で探す | `GET /v1/search?q=…`（言い換えは `q` を並べる） |
+| 月ごとの合計 | `GET /v1/totals?groupBy=month`（`from`・`to` で期間） |
 
 ## 一覧の 1 行
 
 | 出すもの | どこから |
 |---|---|
-| 店名 | `latest.extraction.body.store`（なければ「読み取り待ち」） |
+| 店名 | `latest.shop.body.name`（メンバーが選んだ店）、なければ `latest.extraction.body.store`（どちらもなければ「読み取り待ち」） |
 | 日付・時刻 | `latest.extraction.body.date`・`time`（なければ `capturedAt`） |
 | 金額 | `latest.extraction.body.total` |
 | 撮った人 | `createdBy.name` |
@@ -30,7 +32,7 @@
 
 ## 月ごとの合計
 
-`latest.extraction.body.date` の月ごとに `total` を足す。`notReceipt: true` と `duplicateOf` があるものは除く。
+`GET /v1/totals?groupBy=month` の `months`。消したもの・`notReceipt: true`・`duplicateOf` があるものは入っていない。`unknown` は合計が読めていないレシート、`unread` はまだ読んでいないレシートの数（どちらも足した額には入らない）。
 
 ## 気をつけること
 

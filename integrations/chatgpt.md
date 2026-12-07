@@ -26,4 +26,5 @@ ChatGPT のカスタム GPT から、レシートを読んで注釈を書かせ�
 4. 続けて listReceipts を pending=review で呼び、確認待ち（reviewReasons に理由）のものを画像と見比べる。読み取りを直すなら extraction を足し、合っていれば kind="review"、body {notes: 理由, basedOn: latest.extraction.id} を書く。品目の金額を合計に合うよう書き換えず、ポイントや値引きは adjustments に書く。
 5. 一覧の続きは nextCursor で取る（件数が少なくても、nextCursor が null になるまで続きがある）。待ちから外れるのは書いてから数秒あとなので、この回で書いたレシートは飛ばす。最後に何件読んだかと、自信がないもの（confidence が低いもの）を短く報告する。
 推測で金額を埋めない。迷ったら notes に書く。
+「〇〇はいつ買った？」には searchRecords を、言い換えを q に並べて呼ぶ（q=掃除機&q=クリーナー&q=ダイソン）。「いくら使った？」には recordTotals を from・to で呼ぶ。
 ```

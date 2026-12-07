@@ -29,8 +29,8 @@
   "payment": { "method": "qr", "label": "PayPay" },
   "loyalty": [{ "program": "dポイント", "earned": 8 }],
   "items": [
-    { "name": "牛乳", "price": 149, "qty": 1, "unitPrice": 199, "discount": 50, "reducedTax": true },
-    { "name": "洗剤", "price": 829, "qty": 1 }
+    { "name": "明治おいしい牛乳", "genericName": "牛乳", "price": 149, "qty": 1, "unitPrice": 199, "discount": 50, "reducedTax": true },
+    { "name": "キュキュット 詰替", "genericName": "洗剤", "price": 829, "qty": 1 }
   ],
   "adjustments": [{ "name": "ポイント利用", "amount": -100 }],
   "confidence": 0.95,
@@ -44,6 +44,7 @@
 - 金額はすべて円の整数。外国のレシートは `currency`（`USD` など）を書き、小数も使える。
 - `total` は実際に払った額（値引き・ポイント利用のあと）。
 - `items[].price` は、その行の値引き後の金額（単価 × 数量 − 値引き）。
+- `items[].name` は印字のまま。`genericName` には、人が探すときのいちばんふつうの名前を1語（「ダイソン V12 Detect Slim」→「掃除機」）。迷ったら広いほう。
 - 品目の合計が `total` にならないときは、品目の金額を書き換えない。理由に合わせて次のようにする。
   - 外税（品目が税抜き）：`tax` に税額を書けばよい。品目の合計に税を足して合えば、サーバーは合っているとみなす。
   - ポイント・小計への値引き・クーポン：`adjustments` に負の数で書く。
