@@ -20,9 +20,9 @@ LLM（エージェント）がレシートを読み、注釈を書き込むた�
 | `POST /v1/receipts/{id}/pending` | 待ちを直す。本文 `{ "add": ["extraction"], "remove": [] }`（どちらか一方は要る。待ちは 20 個まで。種類の名前の打ち間違いは確かめない） |
 | `POST /v1/receipts` | レシートを上げる。本文は JPEG そのもの（`Content-Type: image/jpeg`。10MB まで）。`?capturedAt=`（ISO 8601。任意。省いたときや読めない値のときは上げた時刻） |
 | `GET /v1/family` | メンバー |
-| `GET /v1/search` | 買ったものを品目で探す（レシートと買い物）。`?q=`（要る。品目の `name`・`genericName`・店・メモで探す。`q=掃除機&q=クリーナー` と並べるか、`\|`・`,` で区切ると「または」。1つの `q` の中を空白で区切ると「すべて含む」（`q=洗剤 西友`））・`?from=`・`?to=`（`YYYY-MM-DD`。日本時間の日付。両端を含む）・`?source=receipt\|purchase`・`?platform=`（`amazon` など）・`?limit=`（行の数。既定 50・最大 200） |
-| `GET /v1/totals` | いくら使ったか（レシートと買い物の `total` を足し、返金を引いたもの。まだ読んでいないレシートは `unread` に数える）。`?from=`・`?to=`・`?source=`・`?platform=`・`?groupBy=month`（月ごとにも） |
-| `GET /v1/records` | レシートと買い物を1つの並びで（1件1行。重なりを探すため。数えないものも出す。消したレシートは出ない）。日付の新しい順。`?from=`・`?to=`・`?source=`・`?platform=`・`?orderId=`・`?status=`（買い物の `status`）・`?changedSince=`（ISO 8601。そのあとに入った・変わったものを、変わった順に）・`?limit=`（既定 50・最大 200）・`?cursor=` |
+| `GET /v1/search` | 買ったものを品目で探す（レシートと買い物）。`?buyer=`（買った人のメンバー ID）でも絞れる（合計・並べるも同じ）。`?q=`（要る。品目の `name`・`genericName`・店・メモで探す。`q=掃除機&q=クリーナー` と並べるか、`\|`・`,` で区切ると「または」。1つの `q` の中を空白で区切ると「すべて含む」（`q=洗剤 西友`））・`?from=`・`?to=`（`YYYY-MM-DD`。日本時間の日付。両端を含む）・`?source=receipt\|purchase`・`?platform=`（`amazon` など）・`?buyer=`・`?limit=`（行の数。既定 50・最大 200） |
+| `GET /v1/totals` | いくら使ったか（レシートと買い物の `total` を足し、返金を引いたもの。まだ読んでいないレシートは `unread` に数える）。`?from=`・`?to=`・`?source=`・`?platform=`・`?buyer=`・`?groupBy=month`（月ごとにも） |
+| `GET /v1/records` | レシートと買い物を1つの並びで（1件1行。重なりを探すため。数えないものも出す。消したレシートは出ない）。日付の新しい順。`?from=`・`?to=`・`?source=`・`?platform=`・`?buyer=`・`?orderId=`・`?status=`（買い物の `status`）・`?changedSince=`（ISO 8601。そのあとに入った・変わったものを、変わった順に）・`?limit=`（既定 50・最大 200）・`?cursor=` |
 | `POST /v1/purchases/batch` | 買い物をまとめて作る（「買い物」）。本文 `{ "purchases": [{ ref, channel, type, extraction }] }`（100 件まで） |
 | `GET /v1/purchases/{id}` | 買い物1件と、すべての注釈（古い順） |
 | `POST /v1/purchases/{id}/annotations` | 買い物に注釈を足す（`extraction`・`note`・`status`・自由な種類）。本文はレシートと同じ `{ kind, body, supersedes }` |
@@ -51,9 +51,9 @@ LLM（エージェント）がレシートを読み、注釈を書き込むた�
 | 待ちを直す | `{ ok: true, id, pending }` |
 | レシートを上げる | `{ ok: true, receipt: レシート }` |
 | 家族 | `{ ok: true, id, members: [{ id, name }] }` |
-| 探す | `{ ok: true, rows: [{ id, source, type, date, store, platform, total, currency, counted, of, item: { name, genericName, price, qty } }], truncated }`（`source` は `receipt`（レシート）か `purchase`（買い物）。`type` は `purchase`・`refund`（返金）・`donation`（ふるさと納税）。1行に品目1つ。`total` は記録の合計で、同じ記録の行に繰り返し出る（行を足さない。使った額は合計で）。`counted: false` は重なりで、`of` が数えているほう。新しい順（同じ日は撮った・作った時刻の新しい順）。品目の名前は 120 文字まで。店・メモだけで当たった記録は `item: null` の1行。`truncated` が `true` なら `limit` を超えた行がある。期間を絞る） |
+| 探す | `{ ok: true, rows: [{ id, source, type, date, store, platform, buyer, total, currency, counted, of, item: { name, genericName, price, qty } }], truncated }`（`source` は `receipt`（レシート）か `purchase`（買い物）。`type` は `purchase`・`refund`（返金）・`donation`（ふるさと納税）。1行に品目1つ。`total` は記録の合計で、同じ記録の行に繰り返し出る（行を足さない。使った額は合計で）。`counted: false` は重なりで、`of` が数えているほう。新しい順（同じ日は撮った・作った時刻の新しい順）。品目の名前は 120 文字まで。店・メモだけで当たった記録は `item: null` の1行。`truncated` が `true` なら `limit` を超えた行がある。期間を絞る） |
 | 合計 | `{ ok: true, from, to, totals: [{ currency, total, count, unknown, refunded, refunds, donated, donations }], unread, months: [{ month: "2026-12", totals: […], unread }] }`（通貨ごと。`total` は返金を引いたあと。`count` は数えた記録の数（返金は入れない）、`unknown` は金額が読めていない記録（返金も）の数で、`total` には入っていない。`refunded` は引いた返金の額、`refunds` は返金の数。`donated`・`donations` はふるさと納税（`type: donation`）の額と数で、`total`・`count`・`unknown` には入らない。返金は返金の日の月に入る。`unread` はまだ読み取りがないレシートの数（日付は撮った日）。`months` は `groupBy=month` のときだけ） |
-| 並べる | `{ ok: true, rows: [{ id, source, channel, type, date, store, platform, orderId, total, currency, status, read, counted, of, markOf, refundOf, changedAt, items }], nextCursor, asOf }`（`markOf` は付いている印の先（効いているかは `counted`・`of` で見る）。`status` は買い物だけ。`changedAt` は、レシートは最後に変わった時刻、買い物は要約が変わった時刻。`asOf` は読み始めたサーバーの時刻で、次の `changedSince` に使う。`nextCursor` は同じ絞り方のまま使う。日付の並びで読んでいるあいだに日付が変わった記録は、飛ぶ・2回出ることがある（漏れなく見るのは `changedSince`）） |
+| 並べる | `{ ok: true, rows: [{ id, source, channel, type, date, store, platform, orderId, buyer, total, currency, status, read, counted, of, markOf, refundOf, changedAt, items }], nextCursor, asOf }`（`markOf` は付いている印の先（効いているかは `counted`・`of` で見る）。`status` は買い物だけ。`changedAt` は、レシートは最後に変わった時刻、買い物は要約が変わった時刻。`asOf` は読み始めたサーバーの時刻で、次の `changedSince` に使う。`nextCursor` は同じ絞り方のまま使う。日付の並びで読んでいるあいだに日付が変わった記録は、飛ぶ・2回出ることがある（漏れなく見るのは `changedSince`）） |
 | 買い物を作る | `{ ok: true, results: [{ purchaseId, result, summary, warnings }] }`（送った順。`result` は `created` か `exists`） |
 | 買い物1件 | `{ ok: true, purchase: { id, type, origin: { channel, ref }, createdAt, createdBy, latest, summary, annotationCount, annotations } }` |
 | 買い物に注釈を足す | `{ ok: true, id, kind, summary }`（`summary` は足したあとの要約。すぐ変わる） |
@@ -85,9 +85,10 @@ LLM（エージェント）がレシートを読み、注釈を書き込むた�
 | `get_receipt` | 1件と注釈。`include_image: true`（既定）で画像も返す |
 | `add_annotation` | 注釈を足す（`receipt_id`・`kind`・`body`・`supersedes`） |
 | `set_pending` | 待ちを直す（`receipt_id`・`add`・`remove`） |
-| `search_records` | 品目で探す（`q`（言葉の配列。「または」）・`from`・`to`・`source`・`platform`・`limit`）。返事は `GET /v1/search` と同じ |
-| `record_totals` | いくら使ったか（`from`・`to`・`source`・`platform`・`group_by: "month"`）。返事は `GET /v1/totals` と同じ |
-| `list_records` | レシートと買い物を並べる（`from`・`to`・`source`・`platform`・`order_id`・`status`・`changed_since`・`limit`・`cursor`）。返事は `GET /v1/records` と同じ |
+| `get_family` | メンバー（`id`・`name`）。`buyer` に書く ID |
+| `search_records` | 品目で探す（`q`（言葉の配列。「または」）・`from`・`to`・`source`・`platform`・`buyer`・`limit`）。返事は `GET /v1/search` と同じ |
+| `record_totals` | いくら使ったか（`from`・`to`・`source`・`platform`・`buyer`・`group_by: "month"`）。返事は `GET /v1/totals` と同じ |
+| `list_records` | レシートと買い物を並べる（`from`・`to`・`source`・`platform`・`buyer`・`order_id`・`status`・`changed_since`・`limit`・`cursor`）。返事は `GET /v1/records` と同じ |
 | `get_purchase` | 買い物1件と注釈（`purchase_id`） |
 | `submit_purchases` | 買い物をまとめて作る（`purchases`）。返事は `POST /v1/purchases/batch` と同じ |
 | `add_purchase_annotation` | 買い物に注釈を足す（`purchase_id`・`kind`・`body`・`supersedes`） |
@@ -158,6 +159,7 @@ LLM（エージェント）がレシートを読み、注釈を書き込むた�
 | `loyalty` | 付与ポイント `[{ "program": "WAON", "memberLast4": "1120", "earned": 12, "balance": 3456, "expiresAt": "2027-03-31" }]`。1枚に店と共通のポイントが並ぶので配列。`balance` はこの買い物のあとの残高。`memberLast4` は会員番号の下4桁だけ（数字4桁の文字列）。ポイント利用は `adjustments` に書く |
 | `platform` | ネットで頼んだものなら、どこで頼んだか（`amazon`・`rakuten` など。小文字の英字・数字・ハイフン）。店で買ったものは省く。届いた納品書をレシートとして撮ったときも書く |
 | `orderId` | 注文番号（わかれば。100 文字まで） |
+| `buyer` | 買った人。家族のメンバーの ID（`GET /v1/family`・MCP の `get_family` の `id`）。今のメンバーでなければ 400。わからなければ書かない（撮った人とは限らない） |
 | `refundOf` | 返金のとき、元の記録（買い物かレシート）の ID（わかれば。買い物の `type: refund` だけ） |
 | `attributes` | 付随情報。名前と値のオブジェクト（値は文字列・数・真偽値・`null`。オブジェクトや配列は入れない。50 個まで、名前は 40 文字まで）。アプリで名前と値の組として利用者に見せる（`null`・空の文字列の値は出さない） |
 
