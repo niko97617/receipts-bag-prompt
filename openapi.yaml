@@ -61,7 +61,7 @@ paths:
                       properties:
                         id: { type: string }
                         source: { type: string, description: receipt（レシート）か purchase（買い物） }
-                        type: { type: string, description: purchase か refund（返金） }
+                        type: { type: string, description: purchase・refund（返金）・donation（ふるさと納税） }
                         date: { type: [string, 'null'] }
                         store: { type: [string, 'null'] }
                         platform: { type: [string, 'null'] }
@@ -81,7 +81,7 @@ paths:
     get:
       operationId: recordTotals
       summary: いくら使ったか
-      description: レシートと買い物の total を通貨ごとに足し、返金を引く（refunded が引いた額）。unknown は金額が読めていない記録の数（total には入らない）。unread はまだ読み取りがないレシートの数（日付は撮った日）。groupBy=month なら months に月ごとも。
+      description: レシートと買い物の total を通貨ごとに足し、返金を引く（refunded が引いた額）。ふるさと納税は total に入れず donated に出す。unknown は金額が読めていない記録の数（total には入らない）。unread はまだ読み取りがないレシートの数（日付は撮った日）。groupBy=month なら months に月ごとも。
       parameters:
         - $ref: '#/components/parameters/Source'
         - $ref: '#/components/parameters/Platform'
@@ -147,7 +147,7 @@ paths:
                     properties:
                       ref: { type: string }
                       channel: { type: string, description: email・mf・screen・export など }
-                      type: { type: string, enum: [purchase, refund] }
+                      type: { type: string, enum: [purchase, refund, donation], description: donation はふるさと納税（合計の total には入らず donated に出る） }
                       extraction: { type: object, additionalProperties: true }
       responses:
         '200':

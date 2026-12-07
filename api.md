@@ -51,8 +51,8 @@ LLM（エージェント）がレシートを読み、注釈を書き込むた�
 | 待ちを直す | `{ ok: true, id, pending }` |
 | レシートを上げる | `{ ok: true, receipt: レシート }` |
 | 家族 | `{ ok: true, id, members: [{ id, name }] }` |
-| 探す | `{ ok: true, rows: [{ id, source, type, date, store, platform, total, currency, counted, of, item: { name, genericName, price, qty } }], truncated }`（`source` は `receipt`（レシート）か `purchase`（買い物）。`type` は `purchase` か `refund`（返金）。1行に品目1つ。`total` は記録の合計で、同じ記録の行に繰り返し出る（行を足さない。使った額は合計で）。`counted: false` は重なりで、`of` が数えているほう。新しい順（同じ日は撮った・作った時刻の新しい順）。品目の名前は 120 文字まで。店・メモだけで当たった記録は `item: null` の1行。`truncated` が `true` なら `limit` を超えた行がある。期間を絞る） |
-| 合計 | `{ ok: true, from, to, totals: [{ currency, total, count, unknown, refunded, refunds }], unread, months: [{ month: "2026-12", totals: […], unread }] }`（通貨ごと。`total` は返金を引いたあと。`count` は数えた記録の数（返金は入れない）、`unknown` は金額が読めていない記録（返金も）の数で、`total` には入っていない。`refunded` は引いた返金の額、`refunds` は返金の数。返金は返金の日の月に入る。`unread` はまだ読み取りがないレシートの数（日付は撮った日）。`months` は `groupBy=month` のときだけ） |
+| 探す | `{ ok: true, rows: [{ id, source, type, date, store, platform, total, currency, counted, of, item: { name, genericName, price, qty } }], truncated }`（`source` は `receipt`（レシート）か `purchase`（買い物）。`type` は `purchase`・`refund`（返金）・`donation`（ふるさと納税）。1行に品目1つ。`total` は記録の合計で、同じ記録の行に繰り返し出る（行を足さない。使った額は合計で）。`counted: false` は重なりで、`of` が数えているほう。新しい順（同じ日は撮った・作った時刻の新しい順）。品目の名前は 120 文字まで。店・メモだけで当たった記録は `item: null` の1行。`truncated` が `true` なら `limit` を超えた行がある。期間を絞る） |
+| 合計 | `{ ok: true, from, to, totals: [{ currency, total, count, unknown, refunded, refunds, donated, donations }], unread, months: [{ month: "2026-12", totals: […], unread }] }`（通貨ごと。`total` は返金を引いたあと。`count` は数えた記録の数（返金は入れない）、`unknown` は金額が読めていない記録（返金も）の数で、`total` には入っていない。`refunded` は引いた返金の額、`refunds` は返金の数。`donated`・`donations` はふるさと納税（`type: donation`）の額と数で、`total`・`count`・`unknown` には入らない。返金は返金の日の月に入る。`unread` はまだ読み取りがないレシートの数（日付は撮った日）。`months` は `groupBy=month` のときだけ） |
 | 並べる | `{ ok: true, rows: [{ id, source, channel, type, date, store, platform, orderId, total, currency, status, read, counted, of, markOf, refundOf, changedAt, items }], nextCursor, asOf }`（`markOf` は付いている印の先（効いているかは `counted`・`of` で見る）。`status` は買い物だけ。`changedAt` は、レシートは最後に変わった時刻、買い物は要約が変わった時刻。`asOf` は読み始めたサーバーの時刻で、次の `changedSince` に使う。`nextCursor` は同じ絞り方のまま使う。日付の並びで読んでいるあいだに日付が変わった記録は、飛ぶ・2回出ることがある（漏れなく見るのは `changedSince`）） |
 | 買い物を作る | `{ ok: true, results: [{ purchaseId, result, summary, warnings }] }`（送った順。`result` は `created` か `exists`） |
 | 買い物1件 | `{ ok: true, purchase: { id, type, origin: { channel, ref }, createdAt, createdBy, latest, summary, annotationCount, annotations } }` |
@@ -236,7 +236,7 @@ LLM（エージェント）がレシートを読み、注釈を書き込むた�
 }
 ```
 
-- **要るもの**：`ref`（目印）・`channel`（どこから読んだか。`email`・`mf`・`screen`・`export` など。40 文字まで）・`type`（`purchase` か `refund`）・`extraction`（読み取り。形はレシートの `extraction` と同じ）。
+- **要るもの**：`ref`（目印）・`channel`（どこから読んだか。`email`・`mf`・`screen`・`export` など。40 文字まで）・`type`（`purchase`・`refund`（返金）・`donation`（ふるさと納税。探せるが、合計の `total` には入らない））・`extraction`（読み取り。形はレシートの `extraction` と同じ）。
 - `extraction.date` は要る（注文の日・明細の日付・返金の日）。`total` は払った額（送料を含み、ポイント・クーポンを引いたあと。正の数）。わからなければ `null`（合計では `unknown` に数える）。
 - `notReceipt`・`duplicateOf` は書けない（`status` の注釈で）。`refundOf` は返金のときだけ。
 - 1回に 100 件まで。1件でも形が崩れていれば、どれも書かず、直す場所を全部返す（`purchases[1]：…`）。直して全部を送り直す。
@@ -249,7 +249,7 @@ LLM（エージェント）がレシートを読み、注釈を書き込むた�
 
 | 元 | 目印 |
 |---|---|
-| 注文番号がわかる注文（口によらず） | `order:{platform}:{注文番号}`（注文番号は全角を半角に、空白を除いて書く）。`platform` と `orderId` を書いた注文は、この形でないと 400 |
+| 注文番号がわかる注文（口によらず） | `order:{platform}:{注文番号}`（注文番号は全角を半角に、空白を除いて書く）。`platform` と `orderId` を書いた注文・ふるさと納税は、この形でないと 400 |
 | 注文番号のないメール | `email:{Message-ID}`（メールのヘッダーのもの） |
 | 家計簿アプリの明細の行 | `mf:{日付}:{金額}:{名前}:{n}`（名前は明細の文字を切らずに。`n` は同じ日・同じ金額・同じ名前の何番目か） |
 | 返金 | `refund:{platform}:{注文番号}:{日付}:{金額}:{n}`。注文番号がわからなければ `refund:mf:{日付}:{金額}:{名前}:{n}` |
