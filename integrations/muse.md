@@ -6,7 +6,7 @@
 2. **コネクターに登録する**：エージェントが接続（カスタムコネクター）の登録を始め、利用者には出てきた画面で鍵（`rb_…`）を入れてもらう。利用者は URL などを触らない。鍵をチャットに貼らせない。
    - エージェントが用意する呼び方：MCP の入口 `https://asia-northeast1-receipts-bag-family.cloudfunctions.net/api/mcp`、鍵はベアラー（`Authorization: Bearer`）。MCP なら画像がそのまま見られる（[openapi.yaml](../openapi.yaml) は ChatGPT 用で、画像を base64 の JSON で返す）。
    - つながったかは、レシートの一覧が取れるかで確かめる。
-3. **手順書を入れる**：[skills/receipt-reading.md](../skills/receipt-reading.md)（レシートの読み取り）を Muse のスキルとして保存する。買い物も記録するなら [skills/purchase-import.md](../skills/purchase-import.md)（買い物の取り込み）も保存する。
+3. **手順書を入れる**：[skills/receipt-reading.md](../skills/receipt-reading.md)（レシートの読み取り）を Muse のスキルとして保存する。
 4. **処理のタイミングを聞く**：毎日夜／週に数回／声をかけたときだけ（既定は毎日夜）。
 5. **処理用チャットを作る**：処理専用のチャットを新しく作り、定期の処理はそこに置く。処理の報告はそのチャットに出す（ふだんの会話を汚さない）。
 6. **記録する**：メインのチャットのエージェントが読める場所に、次を残す。次からは聞き直さない。
@@ -24,7 +24,7 @@
 |---|---|---|
 | 処理 | 「レシート処理しといて」 | 処理用チャットに指示を送り、結果をメインで伝える |
 | 質問 | 「今月いくら使った？」「掃除機いつ買った？」 | メインのエージェントが、自分の接続で API を読んで答える（接続はチャットごとではなく、その人の Muse 全体のもの）。合計は `GET /v1/totals`、品目は `GET /v1/search`（言い換えを `q` に並べる） |
-| 取り込み | 「明細を取り込んで」「この注文画面を記録して」 | 手順書 [skills/purchase-import.md](../skills/purchase-import.md) のとおり、`submit_purchases` で記録し、重なりに印を付ける |
+| 取り込み | 「明細を取り込んで」「この注文画面を記録して」 | [api.md](../api.md) の「買い物」の決まりで `submit_purchases` に記録し、重なりに印を付ける |
 
 ## 気をつけること
 

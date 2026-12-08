@@ -16,7 +16,6 @@
 | ファイル | 中身 |
 |---|---|
 | [skills/receipt-reading.md](skills/receipt-reading.md) | 読み取り：レシートを読み、`extraction` を書く。確認待ちを見直す |
-| [skills/purchase-import.md](skills/purchase-import.md) | 買い物の取り込み：注文確認のメール・明細の行を読んで記録し、重なりに印を付ける |
 
 ## 連携先
 
