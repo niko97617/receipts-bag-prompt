@@ -15,8 +15,6 @@
 | 一覧（新しい順） | `GET /v1/receipts?limit=50`。続きは `nextCursor` を `cursor` に |
 | 1 件の中身と注釈 | `GET /v1/receipts/{id}` |
 | 画像 | `GET /v1/receipts/{id}/image`（JPEG） |
-| 品目で探す | `GET /v1/search?q=…`（言い換えは `q` を並べる） |
-| 月ごとの合計 | `GET /v1/totals?groupBy=month`（`from`・`to` で期間） |
 
 ## 一覧の 1 行
 
@@ -29,10 +27,6 @@
 | 読み取り待ち | `pending` に `extraction` |
 | 確認待ち | `pending` に `review`（理由は `reviewReasons`） |
 | 重複かも | `latest.extraction.body.duplicateOf` がある |
-
-## 月ごとの合計
-
-`GET /v1/totals?groupBy=month` の `months`。レシートと買い物（ネットの注文など）を足し、返金を引いたもの。レシートだけなら `&source=receipt`。消したもの・`notReceipt: true`・取り消した買い物・重なり（`duplicateOf` など）は入っていない。`unknown` は合計が読めていないレシート、`unread` はまだ読んでいないレシートの数（どちらも足した額には入らない）。
 
 ## 気をつけること
 
